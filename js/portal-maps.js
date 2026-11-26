@@ -250,6 +250,8 @@ function mpInitResizers() {
   const w = Number(mpLs.get('zv_mp_w')), h = Number(mpLs.get('zv_mp_h'));
   if (w >= 260) side.style.width = w + 'px';
   if (h >= 60) top.style.maxHeight = h + 'px';
+  // whenever the panel width changes (drag, window resize, collapse) the map takes the remaining space
+  try { if (window.ResizeObserver) new ResizeObserver(() => { if (mp.map && mp.map.invalidateSize) mp.map.invalidateSize(); }).observe(side); } catch (e) { /* older browser: the map still resizes when the drag ends */ }
   mpDrag($id('mp-hres'), (e) => ({ x: e.clientX, w: side.getBoundingClientRect().width }),
     (e, st) => { const nw = Math.min(Math.max(st.w + (e.clientX - st.x), 220), Math.floor($id('mp-wrap').getBoundingClientRect().width * 0.75)); side.style.width = nw + 'px'; if (mp.map) mp.map.invalidateSize(); },
     () => mpLs.set('zv_mp_w', Math.round(side.getBoundingClientRect().width)));
