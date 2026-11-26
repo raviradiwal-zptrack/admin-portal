@@ -111,7 +111,7 @@ async function loadDash() {
   }
   if (cov) {
     const c = cov.summary;
-    tiles.push({ id: 'cold', label: 'Going cold', big: c.attention, sub: `${c.never} never called`, warn: c.attention > 0 });
+    tiles.push({ id: 'cold', label: 'Going cold', big: c.attention, sub: `${c.never} never called`, subHtml: `<span class="dt-link" onclick="event.stopPropagation();dashOpen('never')" title="List the ${c.never} never called">${c.never} never called ›</span>`, warn: c.attention > 0 });
     if (c.mgr_due !== undefined) tiles.push({ id: 'mgr', label: 'RX / Potential doctors due a manager call', big: c.mgr_due, sub: `every ${c.mgr_days || 30} days` });
   }
   if (sc) {
@@ -120,7 +120,7 @@ async function loadDash() {
   }
   if (ovPrev) { const n = ovPrev.not_started.length; tiles.push({ id: 'missed', label: 'Missed yesterday', big: n, sub: n ? 'MRs with no start and no calls' : 'No missed days', warn: n > 0 }); }
   if (!tiles.length) { box.innerHTML = ''; return; }
-  box.innerHTML = tiles.map(t => `<button type="button" class="dt${t.warn ? ' warn' : ''}" onclick="dashOpen('${t.id}')"><span class="dt-l">${esc(t.label)}</span><span class="dt-b">${esc(String(t.big))}</span><span class="dt-s">${esc(t.sub)}</span></button>`).join('');
+  box.innerHTML = tiles.map(t => `<button type="button" class="dt${t.warn ? ' warn' : ''}" onclick="dashOpen('${t.id}')"><span class="dt-l">${esc(t.label)}</span><span class="dt-b">${esc(String(t.big))}</span><span class="dt-s">${t.subHtml || esc(t.sub)}</span></button>`).join('');
 }
 function dashModal(title, html) {
   let m = document.getElementById('dash-modal');
@@ -142,7 +142,13 @@ function dashOpen(id) {
     return dashModal('Missed yesterday', names.length ? `<ul class="dm-ul">${names.map(n => `<li>${esc(n)}</li>`).join('')}</ul><p class="dm-note">No start, no calls and no holiday or leave on the calendar.</p>` : '<p>Nobody missed a day.</p>');
   }
   if (id === 'calls') { document.getElementById('f-date').value = todayStr(0); document.getElementById('f-mr').value = ''; loadActivity(); const t = document.getElementById('home-overview'); if (t) t.scrollIntoView({ behavior: 'smooth' }); return; }
-  if (id === 'cold' || id === 'mgr') { cv.att = id === 'cold' ? '1' : ''; cv.focus = id === 'mgr' ? 'mgr_due' : ''; cv.nv = ''; showAdminView('coverage'); try { cvChips(); } catch (e) { /* chips are cosmetic */ } return; }
+  if (id === 'cold' || id === 'mgr' || id === 'never') {
+    // open Coverage with EXACTLY the filters the tile counted: doctors & chemists, 30 days, nothing else left over from an earlier visit
+    ['cv-city', 'cv-area', 'cv-rx', 'cv-core', 'cv-rating', 'cv-mr', 'cv-owner', 'cv-q'].forEach(x => { const el = document.getElementById(x); if (el) el.value = ''; });
+    document.getElementById('cv-type').value = 'both'; document.getElementById('cv-period').value = '30';
+    cv.att = id === 'cold' ? '1' : ''; cv.focus = id === 'mgr' ? 'mgr_due' : id === 'never' ? 'never' : ''; cv.nv = ''; cv.sort = 'priority';
+    showAdminView('coverage'); try { cvChips(); } catch (e) { /* chips are cosmetic */ } return;
+  }
   if (id === 'targets') return showAdminView('targets');
 }
 
@@ -186,7 +192,7 @@ function renderCallCharts(d) {
       <td><div class="ch-name">${esc(m.mr_name || '')}</div><div class="ch-track"><i style="width:${Math.max(2, Math.round(m.calls / mrMax * 100))}%"></i></div></td>
       <td class="r">${m.calls}</td><td class="r">${m.days_worked}</td><td class="r">${(m.calls / m.days_worked).toFixed(1)}</td>
       <td class="r">${fmtMin(m.avg_first_call_min)}</td><td class="r">${fmtMin(m.avg_last_call_min)}</td><td class="r">${fmtSpan(m.avg_span_min)}</td>
-      <td><button type="button" class="ua-btn" onclick="copyMrCallNote(${i})" title="Copies a short message you can paste into WhatsApp">Copy for MR</button></td></tr>`).join('');
+      <td><button type="button" class="ua-btn" onclick="copyMrCallNote(${i})" title="Copies a short message to the clipboard">Copy for MR</button></td></tr>`).join('');
   return `<div class="ch-head"><b>Calls per day</b><span>${total} calls on ${days.length} day${days.length === 1 ? '' : 's'}, ${esc(shortDay(d.from))} to ${esc(shortDay(d.to))}. One call is one doctor or chemist met by one MR in a day.</span></div>
     <svg viewBox="0 0 ${W} ${H}" class="ch-svg" role="img" aria-label="Calls per day">${bars}</svg>
     <div class="ch-head" style="margin-top:14px"><b>Per MR</b><span>Average times are over the days that MR worked. Time in the field is first call to last call, on days with two or more calls.</span></div>
@@ -197,5 +203,5 @@ async function copyMrCallNote(i) {
   const first = String(m.mr_name || '').split(' ')[0];
   const text = `Hi ${first}, your call summary for ${shortDay(d.from)} to ${shortDay(d.to)}: ${m.calls} calls over ${m.days_worked} working day${m.days_worked === 1 ? '' : 's'} (${(m.calls / m.days_worked).toFixed(1)} a day). `
     + `On average your first call is at ${fmtMin(m.avg_first_call_min)} and your last at ${fmtMin(m.avg_last_call_min)}. Thank you.`;
-  notify((await copyText(text)) ? 'Copied. Paste it into WhatsApp.' : 'Could not copy. Please select and copy by hand.');
+  notify((await copyText(text)) ? 'Copied to the clipboard.' : 'Could not copy. Please select and copy by hand.');
 }

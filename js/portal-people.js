@@ -57,7 +57,7 @@ function smRender() {
       <td>${r.meeting_days + r.bonding_days + r.training_days + r.other_days}${r.meeting_days || r.bonding_days || r.training_days || r.other_days ? `<br><span style="font-size:11px;color:var(--text-muted)">${[r.meeting_days && 'meet ' + r.meeting_days, r.training_days && 'train ' + r.training_days, r.bonding_days && 'bond ' + r.bonding_days, r.other_days && 'other ' + r.other_days].filter(Boolean).join(' · ')}</span>` : ''}</td>
       <td>${r.paid_leave}</td><td>${r.lwp ? `<b style="color:#9B1C55">${r.lwp}</b>` : 0}</td><td>${r.not_marked ? `<b style="color:#B03A2E">${r.not_marked}</b>` : 0}</td>
       <td><b style="color:var(--purple)">${r.da_days}</b></td><td>${r.working_days - r.lwp} / ${r.working_days}</td><td>${r.doctor_calls} / ${r.chemist_calls}</td>
-      <td style="white-space:nowrap"><button class="ua-btn" onclick="smCopyOne(${r.user_id})">📋 WhatsApp</button> <a href="#" onclick="smToggle(${r.user_id}); return false;">Dates</a></td></tr>
+      <td style="white-space:nowrap"><button class="ua-btn" onclick="smCopyOne(${r.user_id})">📋 Copy</button> <a href="#" onclick="smToggle(${r.user_id}); return false;">Dates</a></td></tr>
       ${sm.open.has(r.user_id) ? `<tr class="sm-dates"><td colspan="12">${smDetailHtml(r)}</td></tr>` : ''}`).join('') : `<tr><td colspan="12" class="loading-row">No MRs found.</td></tr>`;
 }
 function smDetailHtml(r) {
@@ -82,11 +82,11 @@ function smText(r, d) {
 }
 async function smCopyOne(id) {
   const r = sm.data.rows.find(x => x.user_id === id); if (!r) return;
-  notify((await copyText(smText(r, sm.data))) ? `Copied for ${r.full_name}. Paste it into WhatsApp.` : 'Could not copy automatically — try a different browser.');
+  notify((await copyText(smText(r, sm.data))) ? `Copied for ${r.full_name}.` : 'Could not copy automatically — try a different browser.');
 }
 async function smCopyAll() {
   if (!sm.data || !sm.data.rows.length) return notify('Show a summary first.');
-  notify((await copyText(sm.data.rows.map(r => smText(r, sm.data)).join('\n\n'))) ? 'Copied every MR. Paste it into WhatsApp or a note.' : 'Could not copy automatically — try a different browser.');
+  notify((await copyText(sm.data.rows.map(r => smText(r, sm.data)).join('\n\n'))) ? 'Copied every MR to the clipboard.' : 'Could not copy automatically — try a different browser.');
 }
 function smCsv() {
   if (!sm.data) return notify('Show a summary first.');

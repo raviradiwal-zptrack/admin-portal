@@ -38,7 +38,7 @@
       <button id="nav-coverage" style="display:none" onclick="showAdminView('coverage')" title="Which doctors / chemists are neglected or visited too often">Coverage</button>
       <button id="nav-directory" style="display:none" onclick="showAdminView('directory')" title="Find, filter and edit doctors and chemists">Doctors &amp; chemists</button>
       <button id="nav-calendar" style="display:none" onclick="showAdminView('calendar')" title="Days worked, holidays, non-field days">Calendar</button>
-      <button id="nav-summary" style="display:none" onclick="showAdminView('summary')" title="Days worked, leave and daily allowance for a month or any dates, ready to copy to WhatsApp">Month summary</button>
+      <button id="nav-summary" style="display:none" onclick="showAdminView('summary')" title="Days worked, leave and daily allowance for a month or any dates, ready to copy">Month summary</button>
       <button id="nav-products" style="display:none" onclick="showAdminView('products')">Products</button>
       <button id="nav-samplestock" onclick="showAdminView('samplestock')" title="Samples issued to each MR and given to doctors">Sample stock</button>
       <button id="nav-maps" style="display:none" onclick="showAdminView('maps')" title="Full-screen map: find, view and add doctors and chemists">Maps</button>
@@ -245,7 +245,7 @@
         <button class="primary" onclick="loadCoverage(true)">Apply</button>
         <button onclick="cvReset()">Reset</button>
         <button id="cv-export" onclick="exportCoverageCsv()">⬇ Export to CSV</button>
-        <button id="cv-wa" onclick="copyCoverageSummary()">📋 Copy summary for WhatsApp</button>
+        <button id="cv-wa" onclick="copyCoverageSummary()">📋 Copy summary</button>
       </div>
     </div>
     <div class="rp-cards" id="cv-cards"></div>
@@ -264,7 +264,7 @@
   </div>
 
   <div id="summary-view" class="reports-view" style="display:none">
-    <div class="uv-head"><h2>Month summary</h2><span style="font-size:13px;color:var(--text-muted)">Days worked, leave and daily allowance (DA) per MR: for month-end pay, and to copy to WhatsApp</span></div>
+    <div class="uv-head"><h2>Month summary</h2><span style="font-size:13px;color:var(--text-muted)">Days worked, leave and daily allowance (DA) per MR: for month-end pay, and to copy</span></div>
     <div class="panel">
       <div class="rf-grid">
         <div class="field"><label>Period</label><select id="sm-period" onchange="smPeriodChanged()"><option value="this">This month</option><option value="last">Last month</option><option value="month">Pick a month</option><option value="custom">Custom dates</option></select></div>
@@ -274,7 +274,7 @@
         <div class="field"><label>MR</label><select id="sm-mr"><option value="">All MRs</option></select></div>
         <div class="field"><label>Daily allowance is paid for</label><select id="sm-da"><option value="all">Every day worked</option><option value="field">Field-work days only</option></select></div>
       </div>
-      <div class="rf-actions"><button class="primary" onclick="smLoad()">Show summary</button><button onclick="smCopyAll()">📋 Copy all for WhatsApp</button><button id="sm-csv" onclick="smCsv()">⬇ Export to CSV</button></div>
+      <div class="rf-actions"><button class="primary" onclick="smLoad()">Show summary</button><button onclick="smCopyAll()">📋 Copy all</button><button id="sm-csv" onclick="smCsv()">⬇ Export to CSV</button></div>
     </div>
     <div class="cal-msg" id="sm-msg"></div>
     <div class="rp-cards" id="sm-cards"></div>
@@ -459,7 +459,7 @@
     <div class="panel" style="padding:10px 14px;margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:end">
       <div class="field" style="min-width:200px"><label>Owner (MR who added the record)</label><select id="hl-owner" onchange="loadHealth()"><option value="">All MRs</option></select></div>
       <label style="font-size:12.5px;display:flex;gap:6px;align-items:center;padding-bottom:9px"><input type="checkbox" id="hl-calls"> include "never called" and "not called 60 days"</label>
-      <button class="load-btn" style="width:auto;padding:9px 16px" id="hl-copy-all" onclick="copyHealthTodo()">📋 Copy to-do list for WhatsApp</button>
+      <button class="load-btn" style="width:auto;padding:9px 16px" id="hl-copy-all" onclick="copyHealthTodo()">📋 Copy to-do list</button>
     </div>
     <div id="hl-headline" style="font-weight:800;margin-bottom:10px"></div>
     <div id="hl-cards" class="hl-grid"><div class="loading-row">Loading…</div></div>

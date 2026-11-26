@@ -407,3 +407,5 @@ body.map-tab .mp-wrap, body.map-tab.has-subtabs .mp-wrap { height: 100vh; min-he
 .qr-line.off input { color: var(--text-muted, #6B6480); text-decoration: line-through; } .qr-line.off .qr-sw { color: #8A1C12; }
 .qr-n { width: 20px; text-align: center; font-size: 12px; color: var(--text-muted, #6B6480); flex-shrink: 0; }
 .qr-line.cut { border-top: 2px dashed #C98A1E; padding-top: 6px; }
+
+.dt-link { text-decoration: underline; cursor: pointer; }

@@ -287,8 +287,10 @@ function renderReport(res) {
   const s = res.summary;
   const stat = (n, l) => `<div class="rp-cardstat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   document.getElementById('rp-cards').innerHTML =
-    stat(s.total, 'Total calls') + stat(s.doctor_visits, 'Doctor calls') + stat(s.chemist_visits, 'Chemist calls') +
-    stat(s.unique_doctors, 'Unique doctors') + stat(s.unique_chemists, 'Unique chemists') + stat(s.first_visits, 'First visits');
+    stat(s.total, 'Total calls (met)') + stat(s.doctor_visits, 'Doctor calls (met)') + stat(s.chemist_visits, 'Chemist calls (met)') +
+    stat(s.unique_doctors, 'Unique doctors met') + stat(s.unique_chemists, 'Unique chemists met') + stat(s.first_visits, 'First visits') +
+    stat(s.doctor_not_met_calls || 0, 'Doctor NOT met (not counted)') + stat(s.doctor_assistant_calls || 0, 'Met doctor\'s assistant (not counted)') +
+    stat(`${s.unique_doctors_not_met || 0} / ${s.unique_doctors_assistant || 0}`, 'Doctors not met / assistant only');
   document.getElementById('rp-samples-totals').innerHTML = (s.samples_by_product || []).length
     ? `<div class="panel"><h3>Samples given in this period</h3>${s.samples_by_product.map(p => `<span class="rp-tag" style="margin-right:6px;display:inline-block;margin-bottom:6px">${esc(p.product)} × ${p.quantity}</span>`).join('')}</div>`
     : '';
@@ -645,8 +647,8 @@ function renderOverview(o) {
   const stat = (n, l) => `<div class="ov-stat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
   const label = new Date(o.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   let html = `<h2 style="margin:0 0 12px;font-size:18px">📅 ${label}</h2><div class="ov-stats">`
-    + stat(`${s.mrs_started}/${s.mrs_total}`, 'MRs started') + stat(s.total_calls, 'Total calls') + stat(s.doctor_calls, 'Doctor calls') + stat(s.chemist_calls, 'Chemist calls')
-    + stat(s.unique_doctors, 'Doctors met') + stat(s.unique_chemists, 'Chemists met') + stat(s.first_visits, 'First visits')
+    + stat(`${s.mrs_started}/${s.mrs_total}`, 'MRs started') + stat(s.total_calls, 'Total calls (met)') + stat(s.doctor_calls, 'Doctor calls (met)') + stat(s.chemist_calls, 'Chemist calls (met)')
+    + stat(s.unique_doctors, 'Doctors met') + stat(`${s.doctors_not_met || 0} / ${s.doctors_assistant || 0}`, 'Doctors not met / assistant only') + stat(s.unique_chemists, 'Chemists met') + stat(s.first_visits, 'First visits')
     + stat(`${s.sample_calls} · ${s.sample_units}`, 'Sample calls · units') + stat(s.gift_calls, 'Gifts') + stat(s.stock_entries, 'Stock updates')
     + stat(s.new_doctors, 'New doctors') + stat(s.new_chemists, 'New chemists')
     + (s.commission_amount !== undefined ? stat(money(s.commission_amount), `Commission paid (${s.commission_payments})`) : '')

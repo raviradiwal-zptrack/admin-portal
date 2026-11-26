@@ -704,6 +704,11 @@ async function cvFetch(reset) {
     renderCoverage();
   } catch (e) { body.innerHTML = `<tr><td colspan="10" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
 }
+// 'did not meet' / 'met the assistant' are tracked but never counted as a call
+function notMetLine(r, period) {
+  const nm = Number(period ? r.not_met_period : r.not_met_total) || 0, as = Number(period ? r.assistant_period : r.assistant_total) || 0;
+  return nm || as ? `<br><span style="font-size:11px;color:var(--text-muted)">${nm ? `✖ not met ${nm}` : ''}${nm && as ? ' · ' : ''}${as ? `👥 assistant ${as}` : ''}</span>` : '';
+}
 function cvRowHtml(r) {
   const often = r.period_visits >= cv.threshold, d = r.days_since;
   const ago = r.last_visit_at
@@ -717,13 +722,13 @@ function cvRowHtml(r) {
     <td class="wrap">${r.attention ? `<span class="cv-ago bad" style="white-space:normal">${esc(r.attention)}</span>` : '<span class="cv-ago ok">On track</span>'}${gaps ? `<br>${gaps}` : ''}${r.is_major ? `<br><span class="cv-mgr${r.mgr_due ? ' due' : ''}">🧑‍💼 ${r.last_mgr_at ? `Manager: ${esc(dmy(r.last_mgr_at))} (${r.mgr_days_since}d)${r.last_mgr_name ? ' · ' + esc(r.last_mgr_name) : ''}` : 'No manager call yet'}${r.mgr_due ? ' — due' : ''}</span><br><span class="cv-ago" style="font-size:11px">${r.mgr_period || 0} in ${(cv.period || 90)} days · ${r.mgr_total || 0} total${(r.mgr_recent || []).length > 1 ? ' · earlier: ' + r.mgr_recent.slice(1).map(m => esc(dmy(m.at)) + (m.manager ? ' (' + esc(m.manager) + ')' : '')).join(', ') : ''}</span>` : ''}</td>
     <td>${stars(r.rating)}</td>
     <td class="wrap">${esc(r.locality || '—')}</td>
-    <td><b>${r.period_visits}</b>${often ? '<span class="rp-tag often">Visited often</span>' : ''}</td>
-    <td>${r.total_visits}</td><td>${ago}</td><td>${esc(r.last_mr || '—')}</td>
+    <td><b>${r.period_visits}</b>${often ? '<span class="rp-tag often">Visited often</span>' : ''}${notMetLine(r, true)}</td>
+    <td>${r.total_visits}${notMetLine(r, false)}</td><td>${ago}</td><td>${esc(r.last_mr || '—')}</td>
     <td><a href="#" data-hist="${r.entity_type}:${r.id}">View history</a><br><a href="#" onclick="openOwnerPicker('${r.entity_type}', ${r.id}); return false;">Change owner</a></td></tr>`;
 }
 function renderCoverage() {
   const s = cv.summary, n = cv.period || 30;
-  $id('cv-period-th').textContent = `Visits (${n} days)`;
+  $id('cv-period-th').textContent = `Met visits (${n} days)`;
   // every number box is a filter: it lists exactly the records it counts. The numbers always cover ALL records in scope (not just the 100 on screen).
   const card = (v, l, on, key) => `<div class="rp-cardstat${on ? ' click' : ''}${key && key === cv.active ? ' sel' : ''}"${on ? ` onclick="${on}" title="Click to list these (click again to clear)"` : ''}><div class="n">${v}</div><div class="l">${l}</div></div>`;
   const rxRow = cv.byRx.find(x => x.rx_status === 'RX'), potRow = cv.byRx.find(x => x.rx_status === 'POTENTIAL');
@@ -736,7 +741,7 @@ function renderCoverage() {
     + card(s.not_visited[14], 'Not called 14+ days', `cvSetNotVisited('14')`, 'nv14') + card(s.not_visited[30], '30+ days', `cvSetNotVisited('30')`, 'nv30')
     + card(s.no_mobile, 'Doctors with no mobile', `cvSetFocus('no_mobile')`, 'no_mobile') + card(s.rx_no_chemist, 'RX with no chemist', `cvSetFocus('rx_no_chemist')`, 'rx_no_chemist')
     + card(s.avg_period_visits, `Average calls (${n} days)`) + card(s.max_period_visits, 'Most calls to one');
-  const fl = CV_FOCUS_TITLES[cv.focus];
+  const fl = CV_FOCUS_TITLES[cv.focus] || (cv.att ? 'Needs attention (going cold)' : '') || (cv.nv ? `Not called for ${cv.nv}+ days` : '');
   $id('cv-count-note') && ($id('cv-count-note').innerHTML = fl ? `Showing: <b>${fl}</b> · <a href="#" onclick="cvClearAll();return false">clear</a>` : '');
   // the MR scorecard and the RX split
   const own = cv.owners.filter(o => o.owner_id);
@@ -773,7 +778,7 @@ async function copyCoverageSummary() {
     lines.push('', 'Priority: RX doctors first, then Potential follow-ups. Please plan these calls this week.');
     if (res.total > res.rows.length) lines.push(`(First ${res.rows.length} of ${res.total} shown.)`);
     const ok = await copyText(lines.join('\n'));
-    notify(ok ? 'Copied. Paste it into WhatsApp.' : 'Could not copy automatically — try a different browser.');
+    notify(ok ? 'Copied to the clipboard.' : 'Could not copy automatically — try a different browser.');
   } catch (e) { notify("Couldn't prepare the summary — " + e.message); }
   finally { btn.disabled = false; btn.textContent = old; }
 }

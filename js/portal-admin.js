@@ -37,7 +37,7 @@ function daySummaryText() {
 async function copyDaySummary() {
   const text = daySummaryText();
   if (!text) return notify('The day is still loading.');
-  try { await navigator.clipboard.writeText(text); notify("Copied. Paste it into WhatsApp or an e-mail."); }
+  try { await navigator.clipboard.writeText(text); notify("Copied to the clipboard."); }
   catch (e) { window.prompt('Copy this text (Ctrl+C):', text); }
 }
 
@@ -331,7 +331,7 @@ async function copyHealthCheck(key) {
   try {
     const r = await api(`/data-health/items?key=${encodeURIComponent(key)}&limit=300${hlOwner() ? `&owner_id=${hlOwner()}` : ''}`);
     const ok = await copyText(healthText([{ label: r.label, rows: r.rows }]));
-    notify(ok ? `Copied ${r.rows.length} record${r.rows.length === 1 ? '' : 's'}. Paste into WhatsApp.` : 'Could not copy automatically — try a different browser.');
+    notify(ok ? `Copied ${r.rows.length} record${r.rows.length === 1 ? '' : 's'} to the clipboard.` : 'Could not copy automatically — try a different browser.');
   } catch (e) { notify("Couldn't copy — " + e.message); }
 }
 async function copyHealthTodo() {
@@ -341,7 +341,7 @@ async function copyHealthTodo() {
     const r = await api('/data-health/todo' + (q ? '?' + q : ''));
     if (!r.checks.length) return notify('Nothing to fix for this selection. ✅');
     const ok = await copyText(healthText(r.checks));
-    notify(ok ? 'Copied. Paste it into WhatsApp (one block per MR).' : 'Could not copy automatically — try a different browser.');
+    notify(ok ? 'Copied to the clipboard (one block per MR).' : 'Could not copy automatically — try a different browser.');
   } catch (e) { notify("Couldn't prepare the list — " + e.message); }
   finally { btn.disabled = false; btn.textContent = old; }
 }
@@ -532,7 +532,9 @@ async function loadWallTasks() {
     const sel = $id('wt-mr'), keep = sel.value;
     sel.innerHTML = '<option value="">Give to…</option>' + mrs.map(u => `<option value="${u.id}">${esc(u.full_name)}${u.role === 'admin' ? ' (Admin)' : ''}</option>`).join('');
     if (keep) sel.value = keep;
-    $id('wt-recent').innerHTML = recent.length ? '<b>Latest tasks given</b>' + recent.slice(0, 8).map(t => `<div>${t.status === 'done' ? '✅' : '⬜'} ${esc(t.title)} — ${esc(t.mr_name)} · ${t.status === 'done' ? 'done ' + stamp(t.completed_at) : 'given ' + stamp(t.created_at)} <button class="ua-btn" onclick="deleteWallTask(${t.id})">Delete</button></div>`).join('') : '';
+    const wtAge = (d) => { const n = Math.floor((Date.now() - new Date(d).getTime()) / 86400000); return n >= 1 ? ` <b style="color:${n >= 7 ? '#C0392B' : '#B26A00'}">· pending ${n} day${n === 1 ? '' : 's'}</b>` : ''; };
+    const openN = recent.filter(t => t.status !== 'done').length;
+    $id('wt-recent').innerHTML = recent.length ? `<b>Open tasks (${openN}) stay on the MR's phone until the MR marks them done</b>` + recent.slice(0, 25).map(t => `<div>${t.status === 'done' ? '✅' : '⬜'} ${esc(t.title)} — ${esc(t.mr_name)} · ${t.status === 'done' ? 'done ' + stamp(t.completed_at) : 'given ' + stamp(t.created_at) + wtAge(t.created_at)} <button class="ua-btn" onclick="deleteWallTask(${t.id})">Delete</button></div>`).join('') : '';
     wtCount();
   } catch (e) { box.style.display = 'none'; }     // not upgraded yet / no access: the Home page is unaffected
 }
