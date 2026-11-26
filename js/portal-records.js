@@ -645,6 +645,52 @@ function exportTimesCsv() {
     rt.rows.map(r => [r.work_date, r.mr_name, DAY_LABELS[r.day_type] || 'Field work', r.day_note, r.mood && MOODS[r.mood] ? MOODS[r.mood].label : '', r.mood_note, r.checklist ? (checkMissing(r.checklist).join(', ') || 'All yes') : '', hm(r.started_at), mapUrl(r.start_lat, r.start_lng), r.ended_at ? hm(r.ended_at) : rtEnded(r), mapUrl(r.end_lat, r.end_lng), r.worked_minutes == null ? '' : (r.worked_minutes / 60).toFixed(2), r.doctor_calls, r.chemist_calls, r.areas]));
 }
 
+
+// ===== Attendance → Start-day checklist: what each MR declared at Start Day, over time =====
+const ck = { rows: [], people: [], loaded: false };
+const CK_KEYS = [['helmet', 'Helmet'], ['icard', 'i-Card'], ['brochure', 'Brochure'], ['samples', 'Samples']];
+async function initChecklist() {
+  if (!ck.loaded) {
+    ck.loaded = true;
+    try { await ensureOptions(); } catch (e) { /* the filters still work without the list */ }
+    fillSelect('ck-mr', ((rp.options || {}).mrs || []).map(u => [u.id, u.full_name]), 'All');
+    quickChecklistRange('30');
+  } else loadChecklist();
+}
+function quickChecklistRange(q) {
+  const r = q === 'week' ? [istDate(-6), istDate(0)] : q === '30' ? [istDate(-29), istDate(0)] : q === '90' ? [istDate(-89), istDate(0)] : q === 'month' ? [monthRange(0)[0], istDate(0)] : monthRange(1);
+  $id('ck-from').value = r[0]; $id('ck-to').value = r[1];
+  document.querySelectorAll('.ckq').forEach(b => b.classList.toggle('active', b.dataset.q === q));
+  loadChecklist();
+}
+const ckYN = (c, k) => !c ? '<span style="color:var(--text-muted)">—</span>' : c[k] === false ? '<b style="color:#C0392B">No</b>' : '<span style="color:#2E7D3A">Yes</span>';
+const ckNo = (n) => n ? `<b style="color:#C0392B">${n}</b>` : '0';
+async function loadChecklist() {
+  const qs = new URLSearchParams(Object.entries({ from: $id('ck-from').value, to: $id('ck-to').value, user_id: $id('ck-mr').value }).filter(([, x]) => x)).toString();
+  $id('ck-tbody').innerHTML = `<tr><td colspan="8" class="loading-row">Loading…</td></tr>`;
+  try {
+    const res = await api('/reports/checklist?' + qs);
+    ck.rows = res.rows; ck.people = res.people;
+    const s = res.summary, stat = (n, l) => `<div class="rp-cardstat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+    const pct = s.answered ? Math.round(s.all_yes / s.answered * 100) : null;
+    $id('ck-cards').innerHTML = stat(s.field_days, 'Field-work days') + stat(s.answered, 'Checklist answered') + stat(s.all_yes, 'All yes') + stat(s.with_no, 'Days with a "No"') + stat(s.not_reported, 'Not reported') + stat(pct === null ? '—' : pct + '%', 'All-yes rate');
+    $id('ck-people').innerHTML = res.people.length ? res.people.map(m => `<tr><td><b>${esc(m.mr_name)}</b></td><td>${m.field_days}</td><td>${m.answered}</td><td>${m.all_yes}</td><td>${ckNo(m.with_no)}</td><td>${m.not_reported || 0}</td>
+      <td>${m.answered ? Math.round(m.all_yes / m.answered * 100) + '%' : '—'}</td><td>${ckNo(m.no_helmet)}</td><td>${ckNo(m.no_icard)}</td><td>${ckNo(m.no_brochure)}</td><td>${ckNo(m.no_samples)}</td><td>${m.last_no_date ? dmy(m.last_no_date) : '—'}</td></tr>`).join('')
+      : `<tr><td colspan="12" class="loading-row">No field-work days in this period.</td></tr>`;
+    const only = $id('ck-only').value;
+    const rows = res.rows.filter(r => only === 'no' ? checkMissing(r.checklist).length : only === 'none' ? !r.checklist : true);
+    $id('ck-tbody').innerHTML = rows.length ? rows.map(r => `<tr><td>${new Date(r.work_date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</td><td><b>${esc(r.mr_name)}</b></td><td>${hm(r.started_at)}</td>
+      <td>${ckYN(r.checklist, 'helmet')}</td><td>${ckYN(r.checklist, 'icard')}</td><td>${ckYN(r.checklist, 'brochure')}</td><td>${ckYN(r.checklist, 'samples')}</td><td>${checkCell(r.checklist, 'field_work').replace('✔ All', '✔ All yes')}${r.checklist ? '' : ' not reported'}</td></tr>`).join('')
+      : `<tr><td colspan="8" class="loading-row">Nothing for this selection.</td></tr>`;
+    $id('ck-count').textContent = `${rows.length} day${rows.length === 1 ? '' : 's'}`;
+  } catch (e) { $id('ck-tbody').innerHTML = `<tr><td colspan="8" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
+}
+function exportChecklistCsv() {
+  downloadCsv(`zivanta-start-day-checklist-${istDate(0)}.csv`,
+    ['Date', 'MR', 'Day started', 'Helmet', 'i-Card', 'Brochure', 'Samples', 'Result'],
+    ck.rows.map(r => [r.work_date, r.mr_name, hm(r.started_at), ...CK_KEYS.map(([k]) => r.checklist ? (r.checklist[k] === false ? 'No' : 'Yes') : 'Not reported'), r.checklist ? (checkMissing(r.checklist).length ? 'Missing: ' + checkMissing(r.checklist).join(', ') : 'All yes') : 'Not reported']));
+}
+
 // ===== Coverage: neglected vs over-visited doctors and chemists =====
 const cv = { rows: [], total: 0, summary: null, byRx: [], owners: [], threshold: 4, sort: 'priority', nv: '', att: '', focus: '', loading: false, ready: false };
 async function initCoverage() {
@@ -754,32 +800,39 @@ function renderCoverage() {
   $id('cv-count').textContent = cv.total ? `Showing ${cv.rows.length} of ${cv.total}` : '';
   $id('cv-more').style.display = cv.rows.length < cv.total ? '' : 'none';
 }
-// A WhatsApp-ready summary of what the current filters show: per MR, who needs a call and why
+// A plain-text summary of what the current filters show: per MR, every doctor/chemist who needs a call and why (all of them, one per line, no numbering)
+async function cvFetchAll(over) {
+  let all = [], total = 0, first = null;
+  do {
+    const res = await api('/reports/coverage?' + cvParams({ limit: 500, offset: all.length, ...over }));
+    if (!first) first = res;
+    total = res.total; all = all.concat(res.rows);
+    if (!res.rows.length) break;
+  } while (all.length < total);
+  return { rows: all, total, summary: first.summary };
+}
 async function copyCoverageSummary() {
   const btn = $id('cv-wa'); const old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';
   try {
-    const res = await api('/reports/coverage?' + cvParams({ limit: 300, offset: 0, attention: '1', focus: '', sort: 'priority', not_visited: '' }));
+    const res = await cvFetchAll({ attention: '1', focus: '', sort: 'priority', not_visited: '' });
     if (!res.rows.length) return notify('Nobody needs attention for this selection. ✅');
     const by = new Map();
     res.rows.forEach(r => { const o = r.added_by_name || 'No owner'; if (!by.has(o)) by.set(o, []); by.get(o).push(r); });
-    const lines = [`*Zivanta – doctors who need a call* (${dmy(new Date().toISOString())})`, `${res.summary.attention} need attention · ${res.summary.never} never called`];
+    const lines = [`Zivanta – doctors who need a call (${dmy(new Date().toISOString())})`, `${res.summary.attention} need attention · ${res.summary.never} never called`];
     [...by.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([owner, rows]) => {
-      lines.push('', `*${owner}* – ${rows.length} to call`);
-      rows.slice(0, 15).forEach((r, i) => lines.push(`${i + 1}. ${r.name}${r.locality ? ' – ' + r.locality : ''} [${RX_LABEL[r.rx_status] || 'Chemist'}] – ${r.attention}`));
-      if (rows.length > 15) lines.push(`   …and ${rows.length - 15} more (see the app → Reports → Coverage)`);
+      lines.push('', `${owner} – ${rows.length} to call`);
+      rows.forEach(r => lines.push(`${r.name}${r.locality ? ' – ' + r.locality : ''} [${RX_LABEL[r.rx_status] || 'Chemist'}] – ${r.attention}`));
     });
     try {                                                              // major doctors who have not had a manager call lately
-      const mg = await api('/reports/coverage?' + cvParams({ limit: 300, offset: 0, attention: '', focus: 'mgr_due', sort: 'manager', not_visited: '' }));
+      const mg = await cvFetchAll({ attention: '', focus: 'mgr_due', sort: 'manager', not_visited: '' });
       if (mg.rows.length) {
-        lines.push('', `*Manager calls due* – ${mg.total} major doctor${mg.total === 1 ? '' : 's'} (no manager call in ${mg.summary.mgr_days || 60}+ days)`);
-        mg.rows.slice(0, 20).forEach((r, i) => lines.push(`${i + 1}. ${r.name}${r.locality ? ' – ' + r.locality : ''} [${r.added_by_name || 'no owner'}] – ${r.last_mgr_at ? 'last ' + dmy(r.last_mgr_at) : 'never'}`));
-        if (mg.rows.length > 20) lines.push(`   …and ${mg.total - 20} more`);
+        lines.push('', `Manager calls due – ${mg.total} major doctor${mg.total === 1 ? '' : 's'} (no manager call in ${mg.summary.mgr_days || 60}+ days)`);
+        mg.rows.forEach(r => lines.push(`${r.name}${r.locality ? ' – ' + r.locality : ''} [${r.added_by_name || 'no owner'}] – ${r.last_mgr_at ? 'last ' + dmy(r.last_mgr_at) : 'never'}`));
       }
     } catch (e) { /* the summary still works without this block */ }
     lines.push('', 'Priority: RX doctors first, then Potential follow-ups. Please plan these calls this week.');
-    if (res.total > res.rows.length) lines.push(`(First ${res.rows.length} of ${res.total} shown.)`);
     const ok = await copyText(lines.join('\n'));
-    notify(ok ? 'Copied to the clipboard.' : 'Could not copy automatically — try a different browser.');
+    notify(ok ? `Copied ${res.rows.length} rows to the clipboard.` : 'Could not copy automatically — try a different browser.');
   } catch (e) { notify("Couldn't prepare the summary — " + e.message); }
   finally { btn.disabled = false; btn.textContent = old; }
 }

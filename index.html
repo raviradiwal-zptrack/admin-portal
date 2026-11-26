@@ -38,6 +38,7 @@
       <button id="nav-coverage" style="display:none" onclick="showAdminView('coverage')" title="Which doctors / chemists are neglected or visited too often">Coverage</button>
       <button id="nav-directory" style="display:none" onclick="showAdminView('directory')" title="Find, filter and edit doctors and chemists">Doctors &amp; chemists</button>
       <button id="nav-calendar" style="display:none" onclick="showAdminView('calendar')" title="Days worked, holidays, non-field days">Calendar</button>
+      <button id="nav-checklist" style="display:none" onclick="showAdminView('checklist')" title="What MRs declared at Start Day: helmet, i-Card, brochure, samples">Start-day checklist</button>
       <button id="nav-summary" style="display:none" onclick="showAdminView('summary')" title="Days worked, leave and daily allowance for a month or any dates, ready to copy">Month summary</button>
       <button id="nav-products" style="display:none" onclick="showAdminView('products')">Products</button>
       <button id="nav-samplestock" onclick="showAdminView('samplestock')" title="Samples issued to each MR and given to doctors">Sample stock</button>
@@ -49,6 +50,7 @@
       <button id="nav-commission" style="display:none" onclick="showAdminView('commission')" title="Commission paid to doctors (view-only unless you are the Admin)">Commission</button>
       <button id="nav-users" style="display:none" onclick="showAdminView('users')">Users</button>
     </div>
+    <button class="ver-chip" id="ver-chip" onclick="showVersions()" title="Click to check the portal and server versions"></button>
     <button class="logout-btn" onclick="logout()">Log Out</button>
   </div>
   <div id="portal-toast" role="status" aria-live="polite"></div>
@@ -264,6 +266,45 @@
       </table>
     </div>
     <div class="rp-foot"><span id="cv-count"></span><button class="ua-btn" id="cv-more" style="display:none" onclick="loadCoverage(false)">Load more</button></div>
+  </div>
+
+  <div id="checklist-view" class="reports-view" style="display:none">
+    <div class="uv-head"><h2>Start-day checklist</h2><span style="font-size:13px;color:var(--text-muted)">What each MR declared at Start Day on field-work days: Helmet, i-Card, Brochure, Samples. Use it to see behaviour over time.</span></div>
+    <div class="panel">
+      <div class="rf-quick">
+        <button class="rq ckq" data-q="week" onclick="quickChecklistRange('week')">Last 7 days</button>
+        <button class="rq ckq active" data-q="30" onclick="quickChecklistRange('30')">Last 30 days</button>
+        <button class="rq ckq" data-q="month" onclick="quickChecklistRange('month')">This month</button>
+        <button class="rq ckq" data-q="lastmonth" onclick="quickChecklistRange('lastmonth')">Last month</button>
+        <button class="rq ckq" data-q="90" onclick="quickChecklistRange('90')">Last 90 days</button>
+      </div>
+      <div class="rf-grid">
+        <div class="field"><label>From</label><input type="date" id="ck-from"></div>
+        <div class="field"><label>To</label><input type="date" id="ck-to"></div>
+        <div class="field"><label>Medical Representative</label><select id="ck-mr"><option value="">All</option></select></div>
+        <div class="field"><label>Show days</label><select id="ck-only"><option value="">All field-work days</option><option value="no">Only days with a "No"</option><option value="none">Only days not reported</option></select></div>
+      </div>
+      <div class="rf-actions">
+        <button class="primary" onclick="loadChecklist()">Show</button>
+        <button id="ck-export" onclick="exportChecklistCsv()">⬇ Export to CSV</button>
+      </div>
+    </div>
+    <div class="rp-cards" id="ck-cards"></div>
+    <div class="panel" style="padding:0;overflow-x:auto">
+      <div style="padding:12px 14px 0;font-weight:700">By MR</div>
+      <table class="user-table rp-tbl">
+        <thead><tr><th>MR</th><th>Field days</th><th>Answered</th><th>All yes</th><th>Days with a No</th><th>Not reported</th><th>Compliance %</th><th>No: Helmet</th><th>No: i-Card</th><th>No: Brochure</th><th>No: Samples</th><th>Last "No" on</th></tr></thead>
+        <tbody id="ck-people"><tr><td colspan="12" class="loading-row">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel" style="padding:0;overflow-x:auto">
+      <div style="padding:12px 14px 0;font-weight:700">Day by day</div>
+      <table class="user-table rp-tbl">
+        <thead><tr><th>Date</th><th>MR</th><th>Day started</th><th>Helmet</th><th>i-Card</th><th>Brochure</th><th>Samples</th><th>Result</th></tr></thead>
+        <tbody id="ck-tbody"><tr><td colspan="8" class="loading-row">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="rp-foot"><span id="ck-count"></span></div>
   </div>
 
   <div id="summary-view" class="reports-view" style="display:none">
@@ -781,6 +822,7 @@
   </div>
 </div>
 
+<script>window.ZIVANTA_VERSION = "2.28.3";</script>
 <script>window.ZIVANTA_ENV = "uat"; window.ZIVANTA_API_BASE = "https://zivanta-uat-api.onrender.com/api";</script>
 <script>
 (function () {   // TEST (UAT) copy only: a clear strip on every screen so nobody mistakes it for the live system

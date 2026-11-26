@@ -5,14 +5,14 @@
 const NAV_GROUPS = [
   { id: 'home',   label: 'Home',                icon: '🏠', views: ['activity'] },
   { id: 'perf',   label: 'Performance',         icon: '📊', views: ['reports', 'coverage', 'targets'] },
-  { id: 'att',    label: 'Attendance',          icon: '🗓', views: ['calendar', 'summary'] },
+  { id: 'att',    label: 'Attendance',          icon: '🗓', views: ['calendar', 'checklist', 'summary'] },
   { id: 'rec',    label: 'Doctors & chemists',  icon: '🩺', views: ['directory', 'maps'] },
   { id: 'stock',  label: 'Products & stock',    icon: '📦', views: ['products', 'samplestock'] },
   { id: 'money',  label: 'Commission',          icon: '💰', views: ['commission'] },
   { id: 'people', label: 'Users & territories', icon: '👥', views: ['users', 'areas'] },
   { id: 'data',   label: 'Data & audit',        icon: '🛡', views: ['health', 'audit'] }
 ];
-const NAV_TAB_LABEL = { activity: 'Home', reports: 'Calls & reports', coverage: 'Coverage', targets: 'Targets', calendar: 'Calendar', summary: 'Month summary',
+const NAV_TAB_LABEL = { activity: 'Home', reports: 'Calls & reports', coverage: 'Coverage', targets: 'Targets', calendar: 'Calendar', checklist: 'Start-day checklist', summary: 'Month summary',
   directory: 'List', maps: 'Map', products: 'Products', samplestock: 'Sample stock', commission: 'Commission', users: 'Users', areas: 'Territories (working clusters)', health: 'Data health', audit: 'Audit log' };
 const navLast = {};          // the tab you were last on in each group, so clicking a group takes you back there
 

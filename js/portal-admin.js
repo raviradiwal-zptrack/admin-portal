@@ -166,7 +166,7 @@ function enhanceTable(table) {
 }
 function enhanceTables() {
   TBL.applying = true;
-  document.querySelectorAll('table.user-table, table.rp-tbl').forEach(t => { enhanceTable(t); const sc = srvCfg(t); if (sc) srvIndicators(t, sc); if (t._st && (t._st.col !== undefined || t._st.q || Object.values(t._st.cols || {}).some(Boolean))) applyTableState(t); });
+  document.querySelectorAll('table.user-table, table.rp-tbl, table.dm-t').forEach(t => { enhanceTable(t); const sc = srvCfg(t); if (sc) srvIndicators(t, sc); if (t._st && (t._st.col !== undefined || t._st.q || Object.values(t._st.cols || {}).some(Boolean))) applyTableState(t); });
   TBL.applying = false;
 }
 if (typeof MutationObserver !== 'undefined') {
@@ -619,3 +619,16 @@ function qrAdd() {
   stQR.push({ text: t, on: true }); el.value = ''; qrRender();
 }
 document.addEventListener('input', (e) => { if (e.target && e.target.id === 'qr-first') qrRender(); });
+
+// ===== Version check: which portal build is open, and which version the server is running =====
+const PORTAL_VERSION = window.ZIVANTA_VERSION || '?';
+async function showVersions() {
+  const chip = $id('ver-chip');
+  try {
+    const h = await api('/health');
+    const same = h.version === PORTAL_VERSION;
+    notify(`Portal v${PORTAL_VERSION} · Server v${h.version || '?'}${window.ZIVANTA_ENV === 'uat' ? ' · TEST' : ''} · Database ${h.schema && h.schema.ok === false ? 'needs upgrade' : 'OK'}${same ? '' : ' — versions differ: refresh this page (Ctrl+F5) or finish the deploy'}`);
+    if (chip) chip.classList.toggle('stale', !same);
+  } catch (e) { notify(`Portal v${PORTAL_VERSION} · couldn't reach the server (${e.message})`); }
+}
+(function () { const c = document.getElementById('ver-chip'); if (c) { c.textContent = 'v' + PORTAL_VERSION; setTimeout(() => { try { api('/health').then(h => { if (h.version && h.version !== PORTAL_VERSION) c.classList.add('stale'); }).catch(() => {}); } catch (e) { /* the chip is only a helper */ } }, 2500); } })();

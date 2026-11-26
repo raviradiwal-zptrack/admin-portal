@@ -26,8 +26,8 @@ button { cursor:pointer; }
 .topbar h1 { font-size:18px; margin:0; }
 .topbar .logout-btn { background:rgba(255,255,255,0.15); border:none; color:#fff; padding:8px 16px; border-radius:8px; font-weight:600; font-size:13px; }
 
-.layout { display:flex; max-width:1200px; margin:0 auto; gap:20px; padding:20px; align-items:flex-start; }
-.sidebar { width:280px; flex-shrink:0; position:sticky; top:20px; }
+.layout { display:flex; max-width:none; margin:0 auto; gap:20px; padding:20px; align-items:flex-start; }
+.sidebar { width:clamp(280px, 15vw, 440px); flex-shrink:0; position:sticky; top:20px; }
 .main { flex:1; min-width:0; }
 
 .panel { background:var(--surface); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px; margin-bottom:16px; }
@@ -52,7 +52,7 @@ button { cursor:pointer; }
 .topnav { display:flex; gap:6px; margin-left:24px; flex:1; }
 .topnav button { background:rgba(255,255,255,0.12); border:none; color:#fff; padding:8px 16px; border-radius:8px; font-weight:600; font-size:13px; }
 .topnav button.active { background:#fff; color:var(--purple); }
-.reports-view { max-width:1500px; margin:0 auto; padding:20px; }
+.reports-view { max-width:none; margin:0 auto; padding:20px; }
 .rf-quick { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:12.5px; color:var(--text-muted); }
 .rq { border:1px solid var(--border); background:var(--surface); border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:600; color:var(--text); }
 .rq.active { background:var(--purple); color:#fff; border-color:var(--purple); }
@@ -130,7 +130,7 @@ button { cursor:pointer; }
 .owner-line { font-size:12.5px; color:var(--text-muted); margin:2px 0 4px; }
 .tools-row { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
 .tools-row input, .tools-row select, .tbl-filter { padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:var(--surface); }
-.tools-row input { flex:1 1 220px; min-width:0; } .tbl-filter { width:min(100%, 280px); margin:0 0 8px; }
+.tools-row input { flex:1 1 220px; min-width:0; } .tbl-filter { width:min(100%, 280px); margin:8px 0 8px; }
 th.sortable { cursor:pointer; user-select:none; white-space:nowrap; } th.sortable:hover { background:var(--purple-tint); }
 th.sortable .sort-ind { font-size:10px; color:var(--purple); margin-left:4px; }
 .cal-cell { user-select:none; -webkit-user-select:none; }
@@ -374,7 +374,7 @@ body.has-subtabs .mp-wrap { height: calc(100vh - 168px); }
 }
 @media (prefers-reduced-motion: reduce) { #sidebar { transition: none; } }
 
-.dash { max-width: 1200px; margin: 0 auto; padding: 16px 20px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.dash { max-width: none; margin: 0 auto; padding: 16px 20px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .dt { text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dt:hover { border-color: var(--purple-mid); }
 .dt.warn { border-left: 4px solid var(--amber); }
@@ -416,3 +416,13 @@ body.map-tab .mp-wrap, body.map-tab.has-subtabs .mp-wrap { height: 100vh; min-he
 .qr-line.cut { border-top: 2px dashed #C98A1E; padding-top: 6px; }
 
 .dt-link { text-decoration: underline; cursor: pointer; }
+
+/* Wide screens (24-inch and up, ultrawide): use the whole width instead of a centred column, and scale the text up a little so it stays comfortable to read */
+@supports (zoom: 1) {
+  @media (min-width: 2200px) { .layout, .reports-view, .users-view, .dash, .subtabs { zoom: 1.15; } }
+  @media (min-width: 2900px) { .layout, .reports-view, .users-view, .dash, .subtabs { zoom: 1.3; } }
+}
+@media (min-width: 1700px) { .users-view { max-width: 1400px; } }
+
+.ver-chip { margin-left:auto; margin-right:10px; background:rgba(255,255,255,0.12); border:none; color:#fff; padding:5px 10px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
+.ver-chip.stale { background:#E67E22; }
