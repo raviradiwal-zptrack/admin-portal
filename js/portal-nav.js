@@ -112,7 +112,7 @@ async function loadDash() {
   if (cov) {
     const c = cov.summary;
     tiles.push({ id: 'cold', label: 'Going cold', big: c.attention, sub: `${c.never} never called`, warn: c.attention > 0 });
-    if (c.mgr_due !== undefined) tiles.push({ id: 'mgr', label: 'RX doctors due a manager call', big: c.mgr_due, sub: `every ${c.mgr_days || 30} days` });
+    if (c.mgr_due !== undefined) tiles.push({ id: 'mgr', label: 'RX / Potential doctors due a manager call', big: c.mgr_due, sub: `every ${c.mgr_days || 30} days` });
   }
   if (sc) {
     const ranked = sc.rows.filter(r => r.overall_pct !== null), ok = ranked.filter(r => r.on_track).length;

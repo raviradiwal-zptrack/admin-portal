@@ -172,6 +172,7 @@ function histItemHtml(v) {
     <div class="hi-head"><b>${esc(v.mr_name)}</b> ${locTag(v)}
       ${v.category === 'gift' ? '<span class="rp-tag" style="background:#FFF4DC;color:#8A5A00">🎁 Gift</span>' : v.category === 'samples' ? '<span class="rp-tag">📦 Samples</span>' : ''}
       ${v.is_manager_call ? `<span class="rp-tag" style="background:#EEF2FF;color:#3B4A9A">🧑‍💼 Manager call${v.manager_name ? ' with ' + esc(v.manager_name) : ''}</span>` : ''}
+      ${v.meet_status ? `<span class="rp-tag" style="${v.meet_status === 'met' ? 'background:#E3F2EC;color:#0f6b4f' : v.meet_status === 'not_met' ? 'background:#FDECEA;color:#B3382C' : 'background:#FFF0CC;color:#8A5A00'}">${({ met: '✔ Met', not_met: '✖ Not met', assistant: '👥 Met assistant' })[v.meet_status] || ''}</span>` : ''}
       ${v.is_first_visit ? '<span class="rp-tag">📍 First visit</span>' : ''}
       ${cls ? `<span class="rp-tag ${cls}">${cls === 'target' ? 'Non-RX at the time' : cls === 'potential' ? 'Potential at the time' : 'RX at the time'}</span>` : ''}
       <span class="when">${dmy(v.visited_at)} · ${hm(v.visited_at)}</span></div>
@@ -670,7 +671,7 @@ function cvChips() {
 }
 function cvSetNotVisited(nv) { cv.nv = (cv.nv === nv ? '' : nv); cv.focus = ''; cvChips(); loadCoverage(true); }
 // a number box lists exactly what it counts; click it again to clear
-const CV_FOCUS_TITLES = { never: 'Never called', rx_due: 'RX doctors due for a call', pot_due: 'Potential follow-ups due', no_mobile: 'Doctors with no mobile', rx_no_chemist: 'RX doctors with no chemist', mgr_due: 'RX doctors due a manager call' };
+const CV_FOCUS_TITLES = { never: 'Never called', rx_due: 'RX doctors due for a call', pot_due: 'Potential follow-ups due', no_mobile: 'Doctors with no mobile', rx_no_chemist: 'RX doctors with no chemist', mgr_due: 'RX / Potential doctors due a manager call' };
 function cvSetFocus(f) { cv.focus = (cv.focus === f ? '' : f); cv.nv = ''; cv.att = ''; if (cv.focus) { $id('cv-rx').value = ''; } cvChips(); loadCoverage(true); }
 function cvClearAll() { cv.nv = ''; cv.att = ''; cv.focus = ''; cvChips(); loadCoverage(true); }
 function cvSetSort(s2) { cv.sort = s2; cvChips(); loadCoverage(true); }
@@ -731,7 +732,7 @@ function renderCoverage() {
     + card(s.total, 'All in scope', 'cvClearAll()', '')
     + card(s.never, 'Never called', `cvSetFocus('never')`, 'never')
     + card(`${rxRow ? rxRow.attention : 0} / ${rxRow ? rxRow.total : 0}`, 'RX doctors to call', `cvSetFocus('rx_due')`, 'rx_due') + card(`${potRow ? potRow.attention : 0} / ${potRow ? potRow.total : 0}`, 'Potential follow-ups due', `cvSetFocus('pot_due')`, 'pot_due')
-    + card(`${s.mgr_due} / ${s.majors}`, `RX doctors due a manager call (${s.mgr_days || 60}+ days)`, `cvSetFocus('mgr_due')`, 'mgr_due') + card(s.mgr_calls, `Manager calls (${n} days)`)
+    + card(`${s.mgr_due} / ${s.majors}`, `RX / Potential doctors due a manager call (${s.mgr_days || 60}+ days)`, `cvSetFocus('mgr_due')`, 'mgr_due') + card(s.mgr_calls, `Manager calls (${n} days)`)
     + card(s.not_visited[14], 'Not called 14+ days', `cvSetNotVisited('14')`, 'nv14') + card(s.not_visited[30], '30+ days', `cvSetNotVisited('30')`, 'nv30')
     + card(s.no_mobile, 'Doctors with no mobile', `cvSetFocus('no_mobile')`, 'no_mobile') + card(s.rx_no_chemist, 'RX with no chemist', `cvSetFocus('rx_no_chemist')`, 'rx_no_chemist')
     + card(s.avg_period_visits, `Average calls (${n} days)`) + card(s.max_period_visits, 'Most calls to one');
@@ -781,7 +782,7 @@ async function exportCoverageCsv() {
   try {
     const res = await api('/reports/coverage?' + cvParams({ limit: 2000, offset: 0 }));
     downloadCsv(`zivanta-coverage-${istDate(0)}.csv`,
-      ['Type', 'Name', 'Detail', 'Owner', 'RX status', 'Core status', 'Commission type', 'Rating', 'City', 'Location', 'Needs attention', `Visits (${res.period_days} days)`, 'All-time visits', 'Last visit', 'Days since last visit', 'Last called by', 'RX doctor (manager calls apply)', 'Last manager call', 'Manager', 'Manager calls in period', 'Manager calls total', 'Manager call due'],
+      ['Type', 'Name', 'Detail', 'Owner', 'RX status', 'Core status', 'Commission type', 'Rating', 'City', 'Location', 'Needs attention', `Visits (${res.period_days} days)`, 'All-time visits', 'Last visit', 'Days since last visit', 'Last called by', 'RX / Potential doctor (manager calls apply)', 'Last manager call', 'Manager', 'Manager calls in period', 'Manager calls total', 'Manager call due'],
       res.rows.map(r => [r.entity_type, r.name, r.detail, r.added_by_name, r.rx_status, r.core_status, commissionLabel(r.commission_type), r.rating, r.city, r.locality, r.attention || '', r.period_visits, r.total_visits, r.last_visit_at ? dmy(r.last_visit_at) : 'Never', r.days_since == null ? '' : r.days_since, r.last_mr, r.is_major ? 'Yes' : '', r.last_mgr_at ? dmy(r.last_mgr_at) : (r.is_major ? 'Never' : ''), r.last_mgr_name || '', r.is_major ? (r.mgr_period || 0) : '', r.is_major ? (r.mgr_total || 0) : '', r.mgr_due ? 'Yes' : '']));
     if (res.total > res.rows.length) notify(`Exported the first ${res.rows.length} of ${res.total}. Narrow the filters to export the rest.`);
   } catch (e) { notify("Couldn't export — " + e.message); }

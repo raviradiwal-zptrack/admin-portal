@@ -388,7 +388,7 @@ async function loadSettingsPanel() {
     $id('st-f-core').value = s.visit_frequency.doctor_core; $id('st-f-non').value = s.visit_frequency.doctor_non_core; $id('st-f-chem').value = s.visit_frequency.chemist;
     $id('st-a-start').value = s.alerts.start_by; $id('st-a-end').value = s.alerts.end_by; $id('st-a-low').value = s.alerts.low_sample;
     $id('st-r-on').value = String(s.reminders.enabled); $id('st-r-morning').value = s.reminders.morning; $id('st-r-evening').value = s.reminders.evening;
-    $id('st-qr').value = (s.quick_responses.items || []).join('\n');
+    stQR = (s.quick_responses.items || []).map(x => ({ text: x.text, on: x.on !== false })); $id('qr-enabled').value = String(s.quick_responses.enabled); $id('qr-first').value = s.quick_responses.show_first; qrRender();
   } catch (e) { $id('st-msg').textContent = "Couldn't load the settings — " + e.message; }
 }
 async function saveSettingsPanel() {
@@ -397,7 +397,7 @@ async function saveSettingsPanel() {
     visit_frequency: { doctor_core: n('st-f-core'), doctor_non_core: n('st-f-non'), chemist: n('st-f-chem') },
     alerts: { start_by: $id('st-a-start').value, end_by: $id('st-a-end').value, low_sample: n('st-a-low') },
     reminders: { enabled: $id('st-r-on').value === 'true', morning: $id('st-r-morning').value, evening: $id('st-r-evening').value },
-    quick_responses: { items: $id('st-qr').value.split(/\r?\n/) } };
+    quick_responses: { enabled: $id('qr-enabled').value === 'true', show_first: n('qr-first'), items: stQR } };
   try { await api('/settings', { method: 'PUT', body: JSON.stringify(body) }); $id('st-msg').textContent = 'Settings saved.'; }
   catch (e) { $id('st-msg').textContent = e.message; }
   setTimeout(() => { $id('st-msg').textContent = ''; }, 5000);
@@ -553,3 +553,34 @@ async function deleteWallTask(id) {
   if (!confirm('Delete this task?')) return;
   try { await api(`/wall/tasks/${id}`, { method: 'DELETE' }); await loadWallTasks(); } catch (e) { notify(e.message); }
 }
+
+
+// ----- Quick responses editor (Settings) -----
+let stQR = [];
+function qrRender() {
+  const box = $id('qr-list'); if (!box) return;
+  const first = Number($id('qr-first').value) || 4;
+  let seen = 0, cutAt = -1;                                   // the phone counts only phrases that are On: the line goes after the first N of those
+  stQR.forEach((x, i) => { if (x.on) { seen++; if (seen === first) cutAt = i + 1; } });
+  box.innerHTML = stQR.length ? stQR.map((x, i) => `<div class="qr-line${x.on ? '' : ' off'}${i === cutAt ? ' cut' : ''}">
+      <span class="qr-n">${i + 1}</span>
+      <input type="text" value="${esc(x.text)}" maxlength="60" onchange="qrEdit(${i}, this.value)">
+      <button type="button" title="Move up" ${i === 0 ? 'disabled' : ''} onclick="qrMove(${i}, -1)">↑</button>
+      <button type="button" title="Move down" ${i === stQR.length - 1 ? 'disabled' : ''} onclick="qrMove(${i}, 1)">↓</button>
+      <button type="button" class="qr-sw" title="${x.on ? 'Switch off (hide)' : 'Switch on'}" onclick="qrToggle(${i})">${x.on ? 'On' : 'Off'}</button>
+      <button type="button" title="Delete" onclick="qrDel(${i})">✕</button></div>`).join('') : '<div style="color:var(--text-muted);font-size:13px">No phrases yet.</div>';
+  const on = stQR.filter(x => x.on).length;
+  $id('qr-count').textContent = `${on} on of ${stQR.length}. The dashed line marks where "More" starts on the phone.`;
+}
+function qrEdit(i, v) { const t = String(v).replace(/\s+/g, ' ').trim(); if (!t) { stQR.splice(i, 1); } else stQR[i].text = t; qrRender(); }
+function qrMove(i, d) { const j = i + d; if (j < 0 || j >= stQR.length) return; [stQR[i], stQR[j]] = [stQR[j], stQR[i]]; qrRender(); }
+function qrToggle(i) { stQR[i].on = !stQR[i].on; qrRender(); }
+function qrDel(i) { stQR.splice(i, 1); qrRender(); }
+function qrAdd() {
+  const el = $id('qr-new'), t = el.value.replace(/\s+/g, ' ').trim();
+  if (!t) return;
+  if (stQR.some(x => x.text.toLowerCase() === t.toLowerCase())) { $id('st-msg').textContent = 'That phrase is already in the list.'; return; }
+  if (stQR.length >= 40) { $id('st-msg').textContent = 'At most 40 phrases.'; return; }
+  stQR.push({ text: t, on: true }); el.value = ''; qrRender();
+}
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'qr-first') qrRender(); });
