@@ -632,6 +632,11 @@ const markPickList = () => Object.entries(MARK_LABELS).filter(([k]) => !MARK_RET
 const isAdminUser = () => currentUser?.role === 'admin';
 // How an MR said they felt at Start Day (5 great .. 1 unwell)
 const MOODS = { 5: { face: '😄', label: 'Great' }, 4: { face: '🙂', label: 'Good' }, 3: { face: '😐', label: 'Okay' }, 2: { face: '😕', label: 'Not great' }, 1: { face: '🤒', label: 'Unwell' } };
+const CHECK_LABELS = { helmet: 'Helmet', icard: 'i-Card', brochure: 'Brochure', samples: 'Samples' };
+const checkMissing = (c) => c ? Object.keys(CHECK_LABELS).filter(k => c[k] === false).map(k => CHECK_LABELS[k]) : [];
+// Start-day checklist cell: all yes = ✔; any no = names of what was missing; none recorded = —
+const checkCell = (c, dayType) => !c ? (dayType && dayType !== 'field_work' ? '—' : '<span style="color:var(--text-muted)">—</span>')
+  : checkMissing(c).length ? `<span style="color:#C0392B;font-weight:700" title="Answered No at Start Day">✖ ${esc(checkMissing(c).join(', '))}</span>` : '<span style="color:#2E7D3A;font-weight:700" title="Helmet, i-Card, Brochure and Samples: all yes">✔ All</span>';
 const moodCell = (v, note) => v && MOODS[v] ? `<span title="${esc(MOODS[v].label + (note ? ' — ' + note : ''))}" style="font-size:18px">${MOODS[v].face}</span>${note ? ` <span style="color:var(--text-muted);font-size:12px">${esc(note.slice(0, 40))}</span>` : ''}` : '—';
 const PAY_MODES = { cash: 'Cash', upi: 'UPI', cheque: 'Cheque', bank_transfer: 'Bank transfer', other: 'Other' };
 // Small version of a stored photo for lists (the full-size one opens on click)
@@ -655,6 +660,8 @@ function renderOverview(o) {
     + '</div>';
   if (o.not_started.length && o.date !== todayStr(0)) html += `<div class="ov-alert">⚠ Not started yet: <b>${o.not_started.map(esc).join(', ')}</b></div>`;
   if ((o.health_alerts || []).length) html += `<div class="ov-alert">Not feeling well today: ${o.health_alerts.map(x => `<b>${esc(x.full_name)}</b> (${esc(MOODS[x.mood] ? MOODS[x.mood].face + ' ' + MOODS[x.mood].label : '')}${x.mood_note ? ' — ' + esc(x.mood_note) : ''})`).join(', ')}</div>`;
+  const kitMiss = o.mrs.filter(m => checkMissing(m.checklist).length);
+  if (kitMiss.length) html += `<div class="ov-alert">Field-work checklist — something missing: ${kitMiss.map(m => `<b>${esc(m.full_name)}</b> (${esc(checkMissing(m.checklist).join(', '))})`).join(', ')}</div>`;
   if ((o.off_today || []).length) html += `<div class="ov-alert info">Off today: ${o.off_today.map(x => `<b>${esc(x.full_name)}</b> (${esc(MARK_LABELS[x.day_type] || x.day_type)}${x.title ? ' — ' + esc(x.title) : ''})`).join(', ')}</div>`;
 
   const rows = o.mrs.map(m => `<tr>
@@ -662,6 +669,7 @@ function renderOverview(o) {
       <td><span class="ov-chip ${m.status}">${STATUS_WORDS[m.status]}</span></td>
       <td>${m.day_type ? esc(DAY_LABELS[m.day_type] || m.day_type) + (m.day_note ? ` <span style="color:var(--text-muted)">(${esc(m.day_note)})</span>` : '') : (m.mark ? esc(MARK_LABELS[m.mark.day_type] || m.mark.day_type) + (m.mark.title ? ` — ${esc(m.mark.title)}` : '') : '—')}</td>
       <td>${moodCell(m.mood, m.mood_note)}</td>
+      <td>${checkCell(m.checklist, m.day_type)}</td>
       <td>${hm(m.day_started_at)} ${locLink(m.start_lat, m.start_lng)}</td>
       <td>${hm(m.day_ended_at)} ${locLink(m.end_lat, m.end_lng)}</td>
       <td>${dur(m.worked_minutes)}</td>
@@ -674,8 +682,8 @@ function renderOverview(o) {
       <td>${m.first_call_at ? `${hm(m.first_call_at)} – ${hm(m.last_call_at)}` : '—'}</td>
     </tr>`).join('');
   html += `<div class="panel" style="padding:0;overflow-x:auto"><table class="user-table rp-tbl">
-      <thead><tr><th>MR</th><th>Status</th><th>Type of day</th><th>Feeling</th><th>Day started</th><th>Day ended</th><th>Hours</th><th>Calls</th><th>Dr / Chem</th><th>1st visits</th><th>Samples</th><th>Gifts</th><th>Stock</th><th>First – last call</th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="14" class="loading-row">No MR activity for this day.</td></tr>`}</tbody></table></div>`;
+      <thead><tr><th>MR</th><th>Status</th><th>Type of day</th><th>Feeling</th><th>Checklist</th><th>Day started</th><th>Day ended</th><th>Hours</th><th>Calls</th><th>Dr / Chem</th><th>1st visits</th><th>Samples</th><th>Gifts</th><th>Stock</th><th>First – last call</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="15" class="loading-row">No MR activity for this day.</td></tr>`}</tbody></table></div>`;
 
   const max = Math.max(1, ...o.areas.map(a => a.calls));
   const areaHtml = o.areas.length

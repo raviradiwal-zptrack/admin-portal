@@ -631,17 +631,18 @@ async function loadDayTimes() {
         <td><b>${esc(r.mr_name)}</b></td>
         <td>${esc(wdLabel(r))}</td>
         <td>${moodCell(r.mood, r.mood_note)}</td>
+        <td>${checkCell(r.checklist, r.day_type)}</td>
         <td>${hm(r.started_at)} ${locLink(r.start_lat, r.start_lng)}</td>
         <td>${r.ended_at ? `${hm(r.ended_at)} ${locLink(r.end_lat, r.end_lng)}` : `<span style="color:${r.work_date < istDate(0) ? '#C0392B' : 'var(--text-muted)'}">${rtEnded(r)}</span>`}</td>
         <td>${dur(r.worked_minutes)}</td><td>${r.doctor_calls}</td><td>${r.chemist_calls}</td><td>${esc(r.areas || '—')}</td></tr>`).join('')
-      : `<tr><td colspan="11" class="loading-row">No days started in this period.</td></tr>`;
+      : `<tr><td colspan="12" class="loading-row">No days started in this period.</td></tr>`;
     $id('rt-count').textContent = res.rows.length ? `${res.rows.length} day${res.rows.length === 1 ? '' : 's'}` : '';
   } catch (e) { body.innerHTML = `<tr><td colspan="9" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
 }
 function exportTimesCsv() {
   downloadCsv(`zivanta-mr-day-times-${$id('rt-from').value}_to_${$id('rt-to').value}.csv`,
-    ['Date', 'MR', 'Type of day', 'Note', 'Feeling', 'Feeling message', 'Day started', 'Start location', 'Day ended', 'End location', 'Hours', 'Doctor calls', 'Chemist calls', 'Areas'],
-    rt.rows.map(r => [r.work_date, r.mr_name, DAY_LABELS[r.day_type] || 'Field work', r.day_note, r.mood && MOODS[r.mood] ? MOODS[r.mood].label : '', r.mood_note, hm(r.started_at), mapUrl(r.start_lat, r.start_lng), r.ended_at ? hm(r.ended_at) : rtEnded(r), mapUrl(r.end_lat, r.end_lng), r.worked_minutes == null ? '' : (r.worked_minutes / 60).toFixed(2), r.doctor_calls, r.chemist_calls, r.areas]));
+    ['Date', 'MR', 'Type of day', 'Note', 'Feeling', 'Feeling message', 'Checklist (No answers)', 'Day started', 'Start location', 'Day ended', 'End location', 'Hours', 'Doctor calls', 'Chemist calls', 'Areas'],
+    rt.rows.map(r => [r.work_date, r.mr_name, DAY_LABELS[r.day_type] || 'Field work', r.day_note, r.mood && MOODS[r.mood] ? MOODS[r.mood].label : '', r.mood_note, r.checklist ? (checkMissing(r.checklist).join(', ') || 'All yes') : '', hm(r.started_at), mapUrl(r.start_lat, r.start_lng), r.ended_at ? hm(r.ended_at) : rtEnded(r), mapUrl(r.end_lat, r.end_lng), r.worked_minutes == null ? '' : (r.worked_minutes / 60).toFixed(2), r.doctor_calls, r.chemist_calls, r.areas]));
 }
 
 // ===== Coverage: neglected vs over-visited doctors and chemists =====

@@ -96,6 +96,18 @@ function compareCells(a, b) {
   if (y.n !== undefined) return 1;
   return x.s.localeCompare(y.s, undefined, { numeric: true });
 }
+// Column filter: plain text = "contains"; for numbers/amounts you can type >5, <5, >=5, <=5 or =5. Several words must all appear. "!x" = does not contain x.
+function cellMatches(text, f) {
+  const t = String(text).trim().toLowerCase(), q = String(f).trim().toLowerCase();
+  if (!q) return true;
+  const m = q.match(/^(>=|<=|>|<|=)\s*(-?[\d.,]+)$/);
+  if (m) {
+    const v = sortValue(t); if (v.n === undefined) { const n = parseFloat(t.replace(/[^\d.\-]/g, '')); if (Number.isNaN(n)) return false; v.n = n; }
+    const x = parseFloat(m[2].replace(/,/g, ''));
+    return m[1] === '>' ? v.n > x : m[1] === '<' ? v.n < x : m[1] === '>=' ? v.n >= x : m[1] === '<=' ? v.n <= x : v.n === x;
+  }
+  return q.split(/\s+/).every(w => w[0] === '!' && w.length > 1 ? !t.includes(w.slice(1)) : t.includes(w));
+}
 const dataRows = (table) => Array.from((table.tBodies[0] || { rows: [] }).rows).filter(r => r.cells.length > 1);
 function applyTableState(table) {
   const st = table._st || {}, body = table.tBodies[0];
@@ -104,8 +116,14 @@ function applyTableState(table) {
     const rows = dataRows(table).sort((a, b) => compareCells(a.cells[st.col] ? a.cells[st.col].textContent : '', b.cells[st.col] ? b.cells[st.col].textContent : '') * (st.dir === 'desc' ? -1 : 1));
     rows.forEach(r => body.appendChild(r));
   }
-  const q = (st.q || '').toLowerCase();
-  dataRows(table).forEach(r => { r.style.display = !q || r.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+  const q = (st.q || '').toLowerCase(), cols = Object.entries(st.cols || {}).filter(([, v]) => v);
+  dataRows(table).forEach(r => {
+    let show = !q || r.textContent.toLowerCase().includes(q);
+    for (const [i, v] of cols) { if (show && !cellMatches(r.cells[i] ? r.cells[i].textContent : '', v)) show = false; }
+    r.style.display = show ? '' : 'none';
+  });
+  const shown = dataRows(table).filter(r => r.style.display !== 'none').length, all = dataRows(table).length;
+  const cnt = table._fcount; if (cnt) cnt.textContent = (q || cols.length) && all ? `Showing ${shown} of ${all} loaded` : '';
   Array.from(table.tHead ? table.tHead.rows[0].cells : []).forEach((th, i) => { const ind = th.querySelector('.sort-ind'); if (ind) ind.textContent = st.col === i ? (st.dir === 'desc' ? '▼' : '▲') : ''; });
 }
 function enhanceTable(table) {
@@ -114,8 +132,24 @@ function enhanceTable(table) {
   const input = document.createElement('input');
   input.type = 'text'; input.className = 'tbl-filter'; input.placeholder = 'Filter this table…';
   input.oninput = () => { table._st.q = input.value; TBL.applying = true; applyTableState(table); TBL.applying = false; };
-  table.parentNode.insertBefore(input, table);
+  const fcount = document.createElement('span'); fcount.className = 'tbl-fcount'; table._fcount = fcount;
+  table.parentNode.insertBefore(input, table); table.parentNode.insertBefore(fcount, table);
   const cfg = srvCfg(table);
+  // a filter box under every column heading
+  const head = table.tHead.rows[0], frow = table.tHead.insertRow();
+  frow.className = 'tbl-frow';
+  Array.from(head.cells).forEach((th, i) => {
+    const td = document.createElement('th');
+    if (th.colSpan <= 1) {
+      const fi = document.createElement('input');
+      fi.type = 'text'; fi.className = 'col-filter'; fi.placeholder = 'Filter'; fi.title = 'Type to filter this column. Numbers: >5  <5  =5.  Words: !word hides rows containing it.';
+      fi.oninput = () => { (table._st.cols = table._st.cols || {})[i] = fi.value; TBL.applying = true; applyTableState(table); TBL.applying = false; };
+      fi.onclick = (e) => e.stopPropagation();
+      if (!th.textContent.trim()) fi.disabled = true;
+      td.appendChild(fi);
+    }
+    frow.appendChild(td);
+  });
   Array.from(table.tHead.rows[0].cells).forEach((th, i) => {
     if (!th.textContent.trim()) return;
     if (cfg) {                                     // a paged list: only headings the server can sort are clickable
@@ -130,10 +164,9 @@ function enhanceTable(table) {
     th.onclick = () => { table._st.dir = table._st.col === i && table._st.dir === 'asc' ? 'desc' : 'asc'; table._st.col = i; TBL.applying = true; applyTableState(table); TBL.applying = false; };
   });
 }
-// (the Coverage table is skipped: it has its own server-side sort)
 function enhanceTables() {
   TBL.applying = true;
-  document.querySelectorAll('table.user-table').forEach(t => { if (t.querySelector('#cv-tbody')) return; enhanceTable(t); const sc = srvCfg(t); if (sc) srvIndicators(t, sc); if (t._st && (t._st.col !== undefined || t._st.q)) applyTableState(t); });
+  document.querySelectorAll('table.user-table, table.rp-tbl').forEach(t => { enhanceTable(t); const sc = srvCfg(t); if (sc) srvIndicators(t, sc); if (t._st && (t._st.col !== undefined || t._st.q || Object.values(t._st.cols || {}).some(Boolean))) applyTableState(t); });
   TBL.applying = false;
 }
 if (typeof MutationObserver !== 'undefined') {
