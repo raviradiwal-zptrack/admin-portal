@@ -68,7 +68,7 @@ async function boot() {
   const isAdmin = currentUser?.role === 'admin';
   document.getElementById('flagged-panel').style.display = isAdmin ? '' : 'none';
   ['products', 'areas', 'audit', 'users'].forEach(n => { document.getElementById('nav-' + n).style.display = isAdmin ? '' : 'none'; });
-  ['reports', 'calldays', 'coverage', 'directory', 'calendar', 'checklist', 'summary', 'commission', 'targets', 'maps', 'health'].forEach(n => { document.getElementById('nav-' + n).style.display = ''; }); // Admin and Super User
+  ['reports', 'calldays', 'plancalls', 'coverage', 'directory', 'calendar', 'checklist', 'summary', 'commission', 'targets', 'maps', 'health'].forEach(n => { document.getElementById('nav-' + n).style.display = ''; }); // Admin and Super User
   try {
     const mrs = await api('/admin/mrs');
     const sel = document.getElementById('f-mr');
@@ -345,7 +345,7 @@ let usersCache = [];
 let editingUserId = null;
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-const ADMIN_VIEWS = ['activity', 'calldays', 'reports', 'coverage', 'directory', 'calendar', 'checklist', 'summary', 'samplestock', 'maps', 'health', 'targets', 'products', 'areas', 'commission', 'audit', 'users'];
+const ADMIN_VIEWS = ['activity', 'calldays', 'plancalls', 'reports', 'coverage', 'directory', 'calendar', 'checklist', 'summary', 'samplestock', 'maps', 'health', 'targets', 'products', 'areas', 'commission', 'audit', 'users'];
 let adminView = 'activity', homeSearchCleared = false;
 // ----- a refresh keeps you on the same tab (and the same open history); kept per browser tab, cleared when you sign out -----
 const adminNavStore = () => { try { return typeof sessionStorage !== 'undefined' ? sessionStorage : null; } catch (e) { return null; } };
@@ -404,7 +404,7 @@ function showAdminView(v) {
     if (adminView === 'directory') $id('dr-q').value = '';
     adminView = v;
   }
-  const ids = { users: 'users-view', reports: 'reports-view', coverage: 'coverage-view', directory: 'directory-view', areas: 'areas-view', samplestock: 'samplestock-view', maps: 'maps-view', health: 'health-view', targets: 'targets-view', audit: 'audit-view', calendar: 'calendar-view', calldays: 'calldays-view', checklist: 'checklist-view', summary: 'summary-view', products: 'products-view', commission: 'commission-view' };
+  const ids = { users: 'users-view', reports: 'reports-view', coverage: 'coverage-view', directory: 'directory-view', areas: 'areas-view', samplestock: 'samplestock-view', maps: 'maps-view', health: 'health-view', targets: 'targets-view', audit: 'audit-view', calendar: 'calendar-view', calldays: 'calldays-view', plancalls: 'plancalls-view', checklist: 'checklist-view', summary: 'summary-view', products: 'products-view', commission: 'commission-view' };
   Object.entries(ids).forEach(([name, id]) => { document.getElementById(id).style.display = name === v ? 'block' : 'none'; });
   document.querySelector('.layout').style.display = v === 'activity' ? '' : 'none';
   ADMIN_VIEWS.forEach(n => document.getElementById('nav-' + n).classList.toggle('active', n === v));
@@ -425,6 +425,7 @@ function showAdminView(v) {
   if (v === 'summary') initSummary();
   if (v === 'checklist') initChecklist();
   if (v === 'calldays') initCallDays();
+  if (v === 'plancalls') initPlanCalls();
   if (v === 'products') loadProductsTab();
   if (v === 'commission') initCommission();
 }

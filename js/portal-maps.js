@@ -110,6 +110,7 @@ function mpRender(res) {
   const all0 = [...(res.doctors || []).map(d => ({ ...d, _kind: 'doctor' })), ...(res.chemists || []).map(c => ({ ...c, _kind: 'chemist' }))].sort((a, b) => (res.area ? String(a.display_name || a.name || a.store_name).localeCompare(String(b.display_name || b.name || b.store_name)) : a.distance_m - b.distance_m));
   const all = mpSortF(all0.filter(i => mpMatchF(i, mp.f)), !!res.area);                // the composite filter (client side: no server call)
   const items = mpApplyStatus(all);
+  mp.shown = items; mpAssignBar();
   const markers = items.map(it => {
     const name = it._kind === 'doctor' ? (it.hospital_name ? `${it.name} - ${it.hospital_name}` : it.name) : (it.display_name || it.store_name);
     const sub = it._kind === 'doctor' ? [it.speciality, it.locality].filter(Boolean).join(' · ') : (it.locality || '');
@@ -453,3 +454,69 @@ async function deleteCluster(id) {
 }
 
 if (token && currentUser) boot();
+
+
+// ---- Assign what is on the map (the drawn area + the filters) to one MR: make them his, and / or plan their calls over the coming days ----
+function mpAssignBar() {
+  let bar = $id('mp-assign');
+  if (!bar) { bar = document.createElement('div'); bar.id = 'mp-assign'; bar.className = 'mp-assign'; $id('mp-title').after(bar); }
+  const n = (mp.shown || []).length;
+  bar.style.display = isAdminUser() && n ? '' : 'none';
+  bar.innerHTML = n ? `<button class="primary ua-btn" onclick="mpAssignOpen()">Assign these ${n} to an MR…</button>` : '';
+}
+function mpAssignOpen() {
+  const items = mp.shown || []; if (!items.length) return;
+  const mrs = ((rp.options || {}).mrs || []).filter(u => u.active !== false);
+  const nd = items.filter(i => i._kind === 'doctor').length, nc = items.length - nd;
+  const old = $id('own-modal'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'own-modal'; el.className = 'own-modal';
+  el.innerHTML = `<div class="own-card"><h3>Assign to an MR</h3>
+    <div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">${nd} doctor${nd === 1 ? '' : 's'}${nc ? ` and ${nc} chemist${nc === 1 ? '' : 's'}` : ''} currently shown on the map${mp.area ? ' (inside the drawn area)' : ''}, after the filters you chose.</div>
+    <div class="field"><label>MR</label><select id="mpa-mr"><option value="">Choose the MR…</option>${mrs.map(u => `<option value="${u.id}">${esc(u.full_name)}</option>`).join('')}</select></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="mpa-plan" checked onchange="mpAssignPrev()"><span><b>Plan their calls</b> for this MR on dates (the MR is notified and sees them on the Wall)</span></label>
+    <div class="rf-grid" id="mpa-planrow"><div class="field"><label>First day</label><input type="date" id="mpa-date" min="${istDate(0)}" value="${istDate(1)}" onchange="mpAssignPrev()"></div>
+      <div class="field"><label>Calls per day</label><input type="number" id="mpa-per" min="1" max="200" value="10" oninput="mpAssignPrev()"></div></div>
+    <div id="mpa-prev" style="font-size:12px;color:var(--text-muted);margin:2px 0 8px"></div>
+    <label style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="mpa-own"><span><b>Also make them this MR's doctors / chemists</b> (changes the owner for good; their call days, reminders and birthdays move too)</span></label>
+    <div class="own-msg" id="own-msg"></div>
+    <div class="own-actions"><button class="ua-btn" onclick="$id('own-modal').remove()">Cancel</button><button class="primary ua-btn" id="own-go" onclick="mpAssignGo()">Assign</button></div></div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el); mpAssignPrev();
+}
+// Sundays are skipped; the calls are spread over the days, a set number per day
+function mpAssignDays(count, first, per) {
+  const days = []; let d = first, left = count;
+  while (left > 0 && days.length < 120) { if (new Date(d + 'T12:00:00Z').getUTCDay() !== 0) { days.push([d, Math.min(per, left)]); left -= per; } d = cdAdd(d, 1); }
+  return days;
+}
+function mpAssignPrev() {
+  const on = $id('mpa-plan').checked; $id('mpa-planrow').style.display = on ? '' : 'none';
+  if (!on) { $id('mpa-prev').textContent = ''; return; }
+  const per = Math.max(1, Number($id('mpa-per').value) || 1), first = $id('mpa-date').value;
+  if (!first) { $id('mpa-prev').textContent = ''; return; }
+  const days = mpAssignDays((mp.shown || []).length, first, per);
+  $id('mpa-prev').textContent = days.length ? `${(mp.shown || []).length} calls over ${days.length} working day${days.length === 1 ? '' : 's'}: ${cdDmy(days[0][0])} to ${cdDmy(days[days.length - 1][0])} (Sundays skipped).` : '';
+}
+async function mpAssignGo() {
+  const mr = Number($id('mpa-mr').value), plan = $id('mpa-plan').checked, own = $id('mpa-own').checked, msg = $id('own-msg'), btn = $id('own-go');
+  const items = (mp.shown || []).map(i => ({ entity_type: i._kind, entity_id: Number(i.id) }));
+  if (!mr) { msg.textContent = 'Choose the MR.'; return; }
+  if (!plan && !own) { msg.textContent = 'Tick what to do: plan their calls and / or make them this MR\'s.'; return; }
+  const per = Math.max(1, Number($id('mpa-per').value) || 1), first = $id('mpa-date').value;
+  if (plan && !first) { msg.textContent = 'Choose the first day.'; return; }
+  btn.disabled = true; btn.textContent = 'Assigning…'; msg.textContent = '';
+  try {
+    let planned = 0, owned = 0, text = [];
+    if (plan) {
+      let at = 0;
+      for (const [d, n] of mpAssignDays(items.length, first, per)) {
+        const slice = items.slice(at, at + n); at += n;
+        for (let i = 0; i < slice.length; i += 50) { const r = await api('/plan', { method: 'POST', body: JSON.stringify({ items: slice.slice(i, i + 50), plan_date: d, user_id: mr }) }); planned += r.added; }
+      }
+      text.push(`${planned} call${planned === 1 ? '' : 's'} planned`);
+    }
+    if (own) { const r = await api('/doctors/bulk-owner', { method: 'POST', body: JSON.stringify({ items, owner_id: mr }) }); owned = r.changed; text.push(`${owned} now owned by ${r.owner_name}`); }
+    $id('own-modal').remove(); notify(text.join(' · ') + '.');
+    if (own && mp.last) mpRunSearch();
+  } catch (e) { msg.textContent = e.message || 'Could not assign'; btn.disabled = false; btn.textContent = 'Assign'; }
+}

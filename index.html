@@ -34,6 +34,7 @@
     <h1 onclick="showAdminView('activity')" style="cursor:pointer" title="Back to Home">Zivanta Management Console</h1>
     <div class="topnav">
       <button id="nav-activity" class="active" onclick="showAdminView('activity')" title="Home — daily activity">🏠 Home</button>
+      <button id="nav-plancalls" style="display:none" onclick="showAdminView('plancalls')" title="Calls planned for each MR on dates: plan, hand over, move, track called or missed">Planned calls</button>
       <button id="nav-calldays" style="display:none" onclick="showAdminView('calldays')" title="RX and Potential doctors due a call today, per MR: remind or hand over">Call-day plan</button>
       <button id="nav-reports" style="display:none" onclick="showAdminView('reports')">Reports</button>
       <button id="nav-coverage" style="display:none" onclick="showAdminView('coverage')" title="Which doctors / chemists are neglected or visited too often">Coverage</button>
@@ -269,6 +270,39 @@
     <div class="rp-foot"><span id="cv-count"></span><button class="ua-btn" id="cv-more" style="display:none" onclick="loadCoverage(false)">Load more</button></div>
   </div>
 
+  <div id="plancalls-view" class="reports-view" style="display:none">
+    <div class="uv-head"><h2>Planned calls</h2><span style="font-size:13px;color:var(--text-muted)">Dated calls for each MR: plan the coming weeks, hand a call to another MR, move it, and see who called and who missed.</span></div>
+    <div class="panel">
+      <div style="font-weight:700;margin-bottom:6px">Plan calls for an MR</div>
+      <div class="rf-grid">
+        <div class="field"><label>MR</label><select id="pl-mr"></select></div>
+        <div class="field"><label>First day</label><input type="date" id="pl-date"></div>
+        <div class="field"><label>Repeat weekly</label><select id="pl-rep"><option value="1">Just this day</option><option value="2">2 weeks</option><option value="3">3 weeks</option><option value="4">4 weeks</option><option value="8">8 weeks</option></select></div>
+        <div class="field" style="grid-column:span 2"><label>Add doctor / chemist</label><input type="text" id="pl-q" placeholder="Type a name…" oninput="plSearch()" autocomplete="off"><div id="pl-res" class="rec-res"></div></div>
+      </div>
+      <div id="pl-picked" style="margin:6px 0"></div>
+      <button class="primary ua-btn" id="pl-save" onclick="plSave()">Plan these calls</button>
+      <span style="font-size:12px;color:var(--text-muted);margin-left:8px">The MR gets a notification and sees them on the Wall.</span>
+    </div>
+    <div class="panel">
+      <div class="rf-grid">
+        <div class="field"><label>Period</label><select id="pl-range" onchange="plRangeChanged()"><option value="today">Today</option><option value="week">Rest of this week</option><option value="n7">Next 7 days</option><option value="n14">Next 14 days</option><option value="n21" selected>Next 21 days</option><option value="month">Rest of this month</option><option value="nextmonth">Next month</option><option value="past7">Last 7 days</option><option value="custom">Custom dates…</option></select></div>
+        <div class="field" id="pl-from-f" style="display:none"><label>From</label><input type="date" id="pl-from" onchange="loadPlanCalls()"></div>
+        <div class="field" id="pl-to-f" style="display:none"><label>To</label><input type="date" id="pl-to" onchange="loadPlanCalls()"></div>
+        <div class="field"><label>Medical Representative</label><select id="pl-filter-mr" onchange="loadPlanCalls()"><option value="">All MRs</option></select></div>
+        <div class="field"><label>Show</label><select id="pl-show" onchange="renderPlanCalls()"><option value="">All</option><option value="planned">Still to call</option><option value="done">Called</option><option value="missed">Missed (date passed)</option></select></div>
+      </div>
+    </div>
+    <div class="rp-cards" id="pl-cards"></div>
+    <div class="panel" style="padding:0;overflow-x:auto">
+      <table class="user-table rp-tbl">
+        <thead><tr><th>Date</th><th>MR</th><th>Doctor / chemist</th><th>Locality</th><th>Status</th><th>Planned by</th><th>Actions</th></tr></thead>
+        <tbody id="pl-tbody"><tr><td colspan="7" class="loading-row">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="rp-foot"><span id="pl-count"></span></div>
+  </div>
+
   <div id="calldays-view" class="reports-view" style="display:none">
     <div class="uv-head"><h2>Call-day plan</h2><span style="font-size:13px;color:var(--text-muted)">RX and Potential doctors whose MR-call day is today (or soon): who is due, who has called, and what you can do about it</span></div>
     <div class="panel">
@@ -290,10 +324,10 @@
         <button class="ua-btn" onclick="cdSelect('none')">Clear</button>
         <span style="flex:1"></span>
         <button class="primary ua-btn" id="cd-remind" onclick="cdRemind()">Send reminder to their MR</button>
-        <select id="cd-give" style="padding:7px 8px;border:1px solid var(--border);border-radius:8px"><option value="">Give to another MR…</option></select>
-        <button class="ua-btn" id="cd-giveGo" onclick="cdGive()">Give for this day</button>
+        <select id="cd-give" style="padding:7px 8px;border:1px solid var(--border);border-radius:8px"><option value="">Plan for another MR…</option></select>
+        <button class="ua-btn" id="cd-giveGo" onclick="cdGive()">Plan their calls for this MR</button>
       </div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:6px">A reminder or hand-over arrives as a task on the MR's Wall (with a phone notification if they switched reminders on). It stays there until they tick it done. "Change owner" in a row moves the doctor to another MR for good.</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:6px">A reminder arrives as a task on the MR's Wall (with a phone notification). "Plan their calls for this MR" creates dated calls for that MR (see Home &gt; Planned calls): they appear on that MR's Wall and plan, and the MR is notified. "Change owner" in a row moves the doctor to another MR for good.</div>
     </div>
     <div class="panel" style="padding:0;overflow-x:auto">
       <table class="user-table rp-tbl">
@@ -858,7 +892,7 @@
   </div>
 </div>
 
-<script>window.ZIVANTA_VERSION = "2.29.0";</script>
+<script>window.ZIVANTA_VERSION = "2.31.0";</script>
 <script>window.ZIVANTA_ENV = "uat"; window.ZIVANTA_API_BASE = "https://zivanta-uat-api.onrender.com/api";</script>
 <script>
 (function () {   // TEST (UAT) copy only: a clear strip on every screen so nobody mistakes it for the live system

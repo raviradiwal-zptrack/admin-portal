@@ -717,7 +717,7 @@ async function initCallDays() {
     try { await ensureOptions(); } catch (e) { /* the filters still work without the list */ }
     const mrs = ((rp.options || {}).mrs || []).filter(u => u.active !== false);
     fillSelect('cd-mr', mrs.map(u => [u.id, u.full_name]), 'All MRs');
-    fillSelect('cd-give', mrs.map(u => [u.id, u.full_name]), 'Give to another MR…');
+    fillSelect('cd-give', mrs.map(u => [u.id, u.full_name]), 'Plan for another MR…');
   }
   loadCallDays();
 }
@@ -797,13 +797,125 @@ async function cdRemind() {
   if (!g.size) return;
   try { await cdSend(g, 'Reminder sent to ' + g.size + ' MR' + (g.size === 1 ? '' : 's')); } catch (e) { notify("Couldn't send — " + e.message); }
 }
+// Give calls to another MR as real planned calls: they appear on that MR's Wall and plan for each call day, with a notification
 async function cdGive() {
   const to = Number($id('cd-give').value);
   if (!to) return notify('Choose the MR to give these calls to.');
-  const picked = cdItems().filter(it => cd.sel.has(it.key));
+  const picked = cdItems().filter(it => cd.sel.has(it.key)), today = istDate(0);
   if (!picked.length) return;
-  const g = new Map([[to, picked.map(it => cdLine(it, ` – covering for ${it.owner_name || 'another MR'}`))]]);
-  try { await cdSend(g, 'Given to ' + ($id('cd-give').selectedOptions[0].textContent)); } catch (e) { notify("Couldn't send — " + e.message); }
+  let made = 0, skipped = 0;
+  try {
+    for (const it of picked) {
+      const dates = it.dates.filter(x => !x.done && x.date >= today).map(x => x.date);
+      if (!dates.length) { skipped++; continue; }
+      for (let i = 0; i < dates.length; i += 31) { const r = await api('/plan', { method: 'POST', body: JSON.stringify({ items: [{ entity_type: 'doctor', entity_id: it.id }], dates: dates.slice(i, i + 31), user_id: to }) }); made += r.added; }
+    }
+    notify(`Planned ${made} call${made === 1 ? '' : 's'} for ${$id('cd-give').selectedOptions[0].textContent}${skipped ? ` (${skipped} doctor${skipped === 1 ? ' has' : 's have'} no upcoming call day left)` : ''}.`);
+    cd.sel = new Set(); renderCallDays();
+  } catch (e) { notify("Couldn't plan — " + e.message); }
+}
+
+// ===== Home → Planned calls: dated calls per MR (plan the coming weeks, hand over, move, called / missed) =====
+const pl = { rows: [], loaded: false, picked: [] };
+function plPeriod() {
+  const v = $id('pl-range').value, t = istDate(0), dow = new Date(t + 'T12:00:00Z').getUTCDay();
+  const eom = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const nm1 = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 1)).toISOString().slice(0, 10), nm2 = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) + 1, 0)).toISOString().slice(0, 10);
+  return v === 'today' ? [t, t] : v === 'week' ? [t, cdAdd(t, dow === 0 ? 0 : 7 - dow)] : v === 'n7' ? [t, cdAdd(t, 6)] : v === 'n14' ? [t, cdAdd(t, 13)] : v === 'n21' ? [t, cdAdd(t, 20)]
+    : v === 'month' ? [t, eom] : v === 'nextmonth' ? [nm1, nm2] : v === 'past7' ? [cdAdd(t, -7), cdAdd(t, -1)] : [$id('pl-from').value || t, $id('pl-to').value || cdAdd($id('pl-from').value || t, 20)];
+}
+function plRangeChanged() {
+  const custom = $id('pl-range').value === 'custom';
+  $id('pl-from-f').style.display = custom ? '' : 'none'; $id('pl-to-f').style.display = custom ? '' : 'none';
+  if (custom && !$id('pl-from').value) { $id('pl-from').value = istDate(0); $id('pl-to').value = cdAdd(istDate(0), 20); }
+  loadPlanCalls();
+}
+async function initPlanCalls() {
+  if (!pl.loaded) {
+    pl.loaded = true;
+    try { await ensureOptions(); } catch (e) { /* the filters still work without the list */ }
+    const mrs = ((rp.options || {}).mrs || []).filter(u => u.active !== false);
+    fillSelect('pl-mr', mrs.map(u => [u.id, u.full_name]), 'Choose the MR…');
+    fillSelect('pl-filter-mr', mrs.map(u => [u.id, u.full_name]), 'All MRs');
+    $id('pl-date').value = cdAdd(istDate(0), 1); $id('pl-date').min = istDate(0);
+  }
+  loadPlanCalls(); plPickedUi();
+}
+async function loadPlanCalls() {
+  $id('pl-tbody').innerHTML = `<tr><td colspan="7" class="loading-row">Loading…</td></tr>`;
+  try {
+    const [from, to] = plPeriod(), mr = $id('pl-filter-mr').value;
+    const res = await api(`/plan?from=${from}&to=${to}&${mr ? 'user_id=' + mr : 'all=1'}`);
+    pl.rows = res.rows; renderPlanCalls();
+  } catch (e) { $id('pl-tbody').innerHTML = `<tr><td colspan="7" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
+}
+const plStatus = (r) => r.done ? 'done' : r.plan_date < istDate(0) ? 'missed' : 'planned';
+function renderPlanCalls() {
+  const show = $id('pl-show').value, all = pl.rows, rows = all.filter(r => !show || plStatus(r) === show), admin = isAdminUser();
+  const stat = (n, l) => `<div class="rp-cardstat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  $id('pl-cards').innerHTML = stat(all.length, 'Planned calls') + stat(all.filter(r => r.done).length, 'Called') + stat(all.filter(r => plStatus(r) === 'planned').length, 'Still to call') + stat(all.filter(r => plStatus(r) === 'missed').length, 'Missed') + stat(new Set(all.map(r => r.user_id)).size, 'MRs');
+  const colour = { done: '#2E7D3A', missed: '#C0392B', planned: '#8A5A00' }, word = { done: '✔ Called', missed: 'Missed', planned: 'To call' };
+  $id('pl-tbody').innerHTML = rows.length ? rows.map(r => {
+    const st = plStatus(r), by = r.handed_from_name ? `Handed over by ${esc(r.handed_from_name)}` : r.assigned_by_name ? esc(r.assigned_by_name) : esc(r.mr_name) + ' (self)';
+    return `<tr><td>${esc(cdDmy(r.plan_date))}</td><td><b>${esc(r.mr_name)}</b></td><td><a href="#" data-hist="${r.entity_type}:${r.entity_id}">${esc(r.name)}</a>${r.rx_status ? ' ' + rxTag(r.rx_status) : ''}</td><td>${esc(r.locality || '—')}</td>
+      <td><span style="font-weight:700;color:${colour[st]}">${word[st]}</span></td><td>${by}</td>
+      <td>${admin && st !== 'done' ? `${st === 'planned' ? `<a href="#" onclick="plHand(${r.id}); return false;">Hand over</a> · <a href="#" onclick="plMove(${r.id}); return false;">Move</a> · ` : ''}<a href="#" onclick="plRemove(${r.id}); return false;">Remove</a>` : ''}</td></tr>`;
+  }).join('') : `<tr><td colspan="7" class="loading-row">${all.length ? 'Nothing matches these choices.' : 'No calls are planned in this period. Use the box above, or the Call-day plan, to plan some.'}</td></tr>`;
+  $id('pl-count').textContent = rows.length ? `${rows.length} call${rows.length === 1 ? '' : 's'}` : '';
+}
+async function plRemove(id) { if (!confirm('Remove this planned call?')) return; try { await api('/plan/' + id, { method: 'DELETE' }); loadPlanCalls(); } catch (e) { notify(e.message); } }
+// a small dialog (same look as Change owner) for Hand over / Move
+function plDialog(title, intro, bodyHtml, go) {
+  const old = $id('own-modal'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'own-modal'; el.className = 'own-modal';
+  el.innerHTML = `<div class="own-card"><h3>${esc(title)}</h3><div style="font-size:13px;color:var(--text-muted);margin-bottom:8px">${esc(intro)}</div>${bodyHtml}<div class="own-msg" id="own-msg"></div>
+    <div class="own-actions"><button class="ua-btn" onclick="$id('own-modal').remove()">Cancel</button><button class="primary ua-btn" id="own-go">Save</button></div></div>`;
+  el.addEventListener('click', (e) => { if (e.target === el) el.remove(); });
+  document.body.appendChild(el);
+  $id('own-go').onclick = async () => { const b = $id('own-go'); b.disabled = true; try { await go(); $id('own-modal').remove(); loadPlanCalls(); } catch (e) { $id('own-msg').textContent = e.message || 'Could not save'; b.disabled = false; } };
+}
+function plHand(id) {
+  const r = pl.rows.find(x => x.id === id); if (!r) return;
+  const mrs = ((rp.options || {}).mrs || []).filter(u => u.active !== false && u.id !== r.user_id);
+  plDialog('Hand over', `${r.name} · ${cdDmy(r.plan_date)} · now with ${r.mr_name}`, `<div class="field"><label>Hand over to</label><select id="pl-h-sel">${mrs.map(u => `<option value="${u.id}">${esc(u.full_name)}</option>`).join('')}</select></div>`,
+    async () => { await api('/plan/' + id, { method: 'PUT', body: JSON.stringify({ user_id: Number($id('pl-h-sel').value) }) }); notify('Handed over'); });
+}
+function plMove(id) {
+  const r = pl.rows.find(x => x.id === id); if (!r) return;
+  plDialog('Move to another day', `${r.name} · ${r.mr_name} · now ${cdDmy(r.plan_date)}`, `<div class="field"><label>New date</label><input type="date" id="pl-m-date" min="${istDate(0)}" value="${r.plan_date}"></div>`,
+    async () => { const d = $id('pl-m-date').value; if (!d) throw new Error('Choose a date.'); await api('/plan/' + id, { method: 'PUT', body: JSON.stringify({ plan_date: d }) }); notify('Moved'); });
+}
+// choosing the doctors / chemists to plan
+let plTimer;
+function plSearch() {
+  clearTimeout(plTimer);
+  plTimer = setTimeout(async () => {
+    const q = $id('pl-q').value.trim(), box = $id('pl-res');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    try {
+      const [d, c] = await Promise.all(['doctor', 'chemist'].map(t => api(`/reports/records?q=${encodeURIComponent(q)}&type=${t}&limit=6`).then(r => r.rows.map(x => ({ ...x, entity_type: t })))));
+      const rows = [...d, ...c];
+      box.innerHTML = rows.length ? rows.map(r => `<div class="rec-li pick" onclick="plPick('${r.entity_type}', ${r.id}, '${esc(String(r.name).replace(/'/g, ''))}')"><span>${esc(r.name)}${r.locality ? ' · ' + esc(r.locality) : ''} <span style="color:var(--text-muted)">(${r.entity_type})</span></span><span class="rp-tag">Add</span></div>`).join('') : '<div class="rec-li" style="color:var(--text-muted)">No match</div>';
+    } catch (e) { box.innerHTML = `<div class="rec-li" style="color:#C0392B">${esc(e.message)}</div>`; }
+  }, 250);
+}
+function plPick(type, id, name) { if (!pl.picked.some(x => x.type === type && x.id === id)) pl.picked.push({ type, id, name }); $id('pl-q').value = ''; $id('pl-res').innerHTML = ''; plPickedUi(); }
+function plUnpick(i) { pl.picked.splice(i, 1); plPickedUi(); }
+function plPickedUi() {
+  $id('pl-picked').innerHTML = pl.picked.length ? pl.picked.map((x, i) => `<span class="cd-date">${esc(x.name)} <a href="#" onclick="plUnpick(${i}); return false;" title="Remove">✕</a></span>`).join(' ') : '<span style="font-size:12px;color:var(--text-muted)">Nobody chosen yet.</span>';
+}
+async function plSave() {
+  const mr = Number($id('pl-mr').value), d = $id('pl-date').value, n = Number($id('pl-rep').value) || 1;
+  if (!mr) return notify('Choose the MR.');
+  if (!d) return notify('Choose the first day.');
+  if (!pl.picked.length) return notify('Add at least one doctor or chemist.');
+  const dates = Array.from({ length: n }, (_, i) => cdAdd(d, 7 * i)), btn = $id('pl-save'); btn.disabled = true;
+  try {
+    let added = 0, had = 0;
+    for (let i = 0; i < pl.picked.length; i += 50) { const r = await api('/plan', { method: 'POST', body: JSON.stringify({ items: pl.picked.slice(i, i + 50).map(x => ({ entity_type: x.type, entity_id: x.id })), dates, user_id: mr }) }); added += r.added; had += r.already_planned; }
+    notify(`Planned ${added} call${added === 1 ? '' : 's'}${had ? ` (${had} already planned)` : ''}. The MR has been told.`);
+    pl.picked = []; plPickedUi(); $id('pl-range').value = 'n21'; loadPlanCalls();
+  } catch (e) { notify("Couldn't plan — " + e.message); } finally { btn.disabled = false; }
 }
 
 // ===== Coverage: neglected vs over-visited doctors and chemists =====

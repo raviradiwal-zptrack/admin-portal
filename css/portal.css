@@ -435,3 +435,6 @@ body.map-tab .mp-wrap, body.map-tab.has-subtabs .mp-wrap { height: 100vh; min-he
 .rec-li.pick { cursor:pointer; } .rec-li.pick:hover { background:var(--purple-tint); }
 .rec-add { display:flex; gap:6px; flex-wrap:wrap; } .rec-add select, .rec-add input, #rec-link-q { padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-size:13px; }
 .rec-res { display:flex; flex-direction:column; gap:4px; }
+
+.mp-assign{margin:6px 0}
+.mp-assign .ua-btn{width:100%}
