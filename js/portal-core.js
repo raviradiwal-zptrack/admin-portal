@@ -82,6 +82,11 @@ async function boot() {
   const nav = readAdminNav();                                            // where you were before a refresh
   const start = nav && ADMIN_VIEWS.includes(nav.view) ? nav.view : 'activity';
   if (nav && ['calls', 'times', 'find'].includes(nav.repTab)) repTab = nav.repTab;
+  if (window.location && window.location.hash === '#map') {                // v2.24.1: the Map opened in its own browser tab: the map and nothing else, the whole screen
+    document.body.classList.add('map-tab');
+    showAdminView('maps');
+    return;
+  }
   const prof = window.location && /^#profile=(doctor|chemist):(\d+)$/.exec(window.location.hash || '');
   if (prof) {                                                              // this tab was opened from a name: show that profile and nothing else
     document.title = 'Profile — Zivanta';

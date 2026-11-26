@@ -390,3 +390,8 @@ body.has-subtabs .mp-wrap { height: calc(100vh - 168px); }
 .ch-tbl th, .ch-tbl td { padding: 8px 8px; } .ch-name { font-weight: 600; margin-bottom: 3px; }
 .ch-track { height: 6px; background: var(--purple-tint); border-radius: 4px; min-width: 120px; } .ch-track i { display: block; height: 100%; background: var(--green); border-radius: 4px; }
 @media (max-width: 900px) { .layout { flex-direction: column; } .layout > * { width: 100%; max-width: none; } }   /* Home: filters above the results on a phone or a narrow window */
+
+/* v2.24.1: the Map in its own browser tab: no sidebar, no top bar, the map fills the window */
+body.map-tab #sidebar, body.map-tab .topbar, body.map-tab #subtabs, body.map-tab #sb-veil, body.map-tab #schema-banner, body.map-tab #dash { display: none !important; }
+body.map-tab.has-side #app-screen { margin-left: 0; }
+body.map-tab .mp-wrap, body.map-tab.has-subtabs .mp-wrap { height: 100vh; min-height: 400px; }

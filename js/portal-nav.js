@@ -60,7 +60,11 @@ function navSync(v) {
   sub.innerHTML = '';
   if (vs.length > 1) vs.forEach(x => {
     const t = document.createElement('button'); t.type = 'button'; t.className = 'st' + (x === v ? ' on' : ''); t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', String(x === v));
-    t.textContent = NAV_TAB_LABEL[x] || x; t.onclick = () => showAdminView(x); sub.appendChild(t);
+    t.textContent = NAV_TAB_LABEL[x] || x;
+    // the Map opens in its own browser tab so it gets the whole screen (if the browser blocks the new tab, it opens here instead)
+    t.onclick = x === 'maps' ? () => { let w = null; try { w = window.open(location.pathname + location.search + '#map', '_blank'); } catch (e) { w = null; } if (!w) showAdminView('maps'); } : () => showAdminView(x);
+    if (x === 'maps') t.textContent = 'Map ↗';
+    sub.appendChild(t);
   });
   sub.style.display = vs.length > 1 ? '' : 'none';
   document.body.classList.toggle('has-subtabs', vs.length > 1);
