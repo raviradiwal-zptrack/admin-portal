@@ -185,7 +185,7 @@ function monthPicked(v) {
 function reportQuery(extra = {}) {
   const v = (id) => document.getElementById(id).value.trim();
   const p = { from: v('rf-from'), to: v('rf-to'), user_id: v('rf-mr'), entity_type: v('rf-type'), category: v('rf-cat'),
-    area: v('rf-area'), city: v('rf-city'), cluster_id: v('rf-cluster'), sample_product_id: v('rf-sample'), stock_product_id: v('rf-stock'), location: v('rf-location'), ...extra };
+    area: v('rf-area'), city: v('rf-city'), cluster_id: v('rf-cluster'), sample_product_id: v('rf-sample'), stock_product_id: v('rf-stock'), location: v('rf-location'), meet: v('rf-meet'), ...extra };
   return new URLSearchParams(Object.entries(p).filter(([, x]) => x !== '' && x != null)).toString();
 }
 
@@ -203,7 +203,7 @@ async function loadVisitStages() {
 }
 
 function resetReportFilters() {
-  ['rf-mr', 'rf-type', 'rf-cat', 'rf-area', 'rf-city', 'rf-cluster', 'rf-location', 'rf-sample', 'rf-stock'].forEach(id => { document.getElementById(id).value = ''; });
+  ['rf-mr', 'rf-type', 'rf-cat', 'rf-area', 'rf-city', 'rf-cluster', 'rf-location', 'rf-sample', 'rf-stock', 'rf-meet'].forEach(id => { document.getElementById(id).value = ''; });
   document.getElementById('rf-sort').value = 'new';
   quickReportRange('today');
 }

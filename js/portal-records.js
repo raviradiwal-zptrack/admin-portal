@@ -487,14 +487,14 @@ async function loadCommission(reset) {
   if (cm.loading) return;
   cm.loading = true;
   const tb = $id('cm-tbody');
-  if (reset) { cm.rows = []; tb.innerHTML = `<tr><td colspan="10" class="loading-row">Loading…</td></tr>`; }
+  if (reset) { cm.rows = []; tb.innerHTML = `<tr><td colspan="11" class="loading-row">Loading…</td></tr>`; }
   const p = new URLSearchParams({ limit: '100', offset: String(cm.rows.length) });
   [['from', 'cm-from'], ['to', 'cm-to'], ['q', 'cm-q'], ['sort', 'cm-sort']].forEach(([k, i]) => { const x = $id(i).value.trim(); if (x) p.set(k, x); });
   try {
     const res = await api(`/commission?${p}`);
     cm.rows = cm.rows.concat(res.rows); cm.total = res.total;
     renderCommission(res.summary);
-  } catch (e) { tb.innerHTML = `<tr><td colspan="10" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
+  } catch (e) { tb.innerHTML = `<tr><td colspan="11" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
   finally { cm.loading = false; }
 }
 function renderCommission(s) {
@@ -503,7 +503,7 @@ function renderCommission(s) {
   const max = Math.max(1, ...s.top_doctors.map(d => d.amount));
   $id('cm-top').innerHTML = s.top_doctors.length
     ? `<div class="panel"><h3>Top doctors in this period</h3>${s.top_doctors.map(d => `<div class="ov-bar"><span style="width:190px">${esc(d.doctor_name)}</span><span class="bar" style="width:${Math.round(d.amount / max * 180)}px"></span><b>${money(d.amount)}</b></div>`).join('')}</div>` : '';
-  $id('cm-tbody').innerHTML = cm.rows.length ? cm.rows.map(p => commissionRowHtml(p, 'list')).join('') : `<tr><td colspan="10" class="loading-row">No commission payments in this period.</td></tr>`;
+  $id('cm-tbody').innerHTML = cm.rows.length ? cm.rows.map(p => commissionRowHtml(p, 'list')).join('') : `<tr><td colspan="11" class="loading-row">No commission payments in this period.</td></tr>`;
   $id('cm-count').textContent = cm.total ? `Showing ${cm.rows.length} of ${cm.total} payments` : '';
   $id('cm-more').style.display = cm.rows.length < cm.total ? '' : 'none';
 }
@@ -619,7 +619,7 @@ function rtEnded(r) {
 }
 async function loadDayTimes() {
   const body = $id('rt-tbody');
-  body.innerHTML = `<tr><td colspan="10" class="loading-row">Loading…</td></tr>`;
+  body.innerHTML = `<tr><td colspan="11" class="loading-row">Loading…</td></tr>`;
   try {
     const res = await api('/reports/day-times?' + timesQuery());
     rt.rows = res.rows; rt.summary = res.summary;
@@ -634,7 +634,7 @@ async function loadDayTimes() {
         <td>${hm(r.started_at)} ${locLink(r.start_lat, r.start_lng)}</td>
         <td>${r.ended_at ? `${hm(r.ended_at)} ${locLink(r.end_lat, r.end_lng)}` : `<span style="color:${r.work_date < istDate(0) ? '#C0392B' : 'var(--text-muted)'}">${rtEnded(r)}</span>`}</td>
         <td>${dur(r.worked_minutes)}</td><td>${r.doctor_calls}</td><td>${r.chemist_calls}</td><td>${esc(r.areas || '—')}</td></tr>`).join('')
-      : `<tr><td colspan="10" class="loading-row">No days started in this period.</td></tr>`;
+      : `<tr><td colspan="11" class="loading-row">No days started in this period.</td></tr>`;
     $id('rt-count').textContent = res.rows.length ? `${res.rows.length} day${res.rows.length === 1 ? '' : 's'}` : '';
   } catch (e) { body.innerHTML = `<tr><td colspan="9" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
 }
@@ -661,7 +661,7 @@ async function initCoverage() {
 function cvParams(extra = {}) {
   const v = (id) => $id(id).value.trim();
   const p = { type: v('cv-type'), city: v('cv-city'), area: v('cv-area'), rx_status: v('cv-rx'), core_status: v('cv-core'),
-    min_rating: v('cv-rating'), period_days: v('cv-period'), user_id: v('cv-mr'), owner_id: v('cv-owner'), q: v('cv-q'), not_visited: cv.nv, attention: cv.att, focus: cv.focus, sort: cv.sort, ...extra };
+    min_rating: v('cv-rating'), period_days: v('cv-period'), user_id: v('cv-mr'), owner_id: v('cv-owner'), meet: v('cv-meet'), q: v('cv-q'), not_visited: cv.nv, attention: cv.att, focus: cv.focus, sort: cv.sort, ...extra };
   return new URLSearchParams(Object.entries(p).filter(([, x]) => x !== '' && x != null)).toString();
 }
 function cvChips() {
@@ -678,7 +678,7 @@ function cvSetSort(s2) { cv.sort = s2; cvChips(); loadCoverage(true); }
 function cvSetAttention(a) { cv.att = (cv.att === a ? '' : a); cv.focus = ''; cvChips(); loadCoverage(true); }
 function cvSetOwner(id) { $id('cv-owner').value = String(id || ''); loadCoverage(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function cvReset() {
-  ['cv-city', 'cv-area', 'cv-rx', 'cv-core', 'cv-rating', 'cv-mr', 'cv-owner', 'cv-q'].forEach(id => { $id(id).value = ''; });
+  ['cv-city', 'cv-area', 'cv-rx', 'cv-core', 'cv-rating', 'cv-mr', 'cv-owner', 'cv-meet', 'cv-q'].forEach(id => { $id(id).value = ''; });
   $id('cv-type').value = 'doctor'; $id('cv-period').value = '30';
   cv.nv = ''; cv.att = ''; cv.focus = ''; cv.sort = 'priority'; cvChips(); loadCoverage(true);
 }
@@ -696,13 +696,13 @@ async function loadCoverage(reset) {
 }
 async function cvFetch(reset) {
   const body = $id('cv-tbody');
-  if (reset) { cv.rows = []; body.innerHTML = `<tr><td colspan="10" class="loading-row">Loading…</td></tr>`; }
+  if (reset) { cv.rows = []; body.innerHTML = `<tr><td colspan="11" class="loading-row">Loading…</td></tr>`; }
   try {
     const res = await api('/reports/coverage?' + cvParams({ limit: 100, offset: cv.rows.length }));
     cv.rows = cv.rows.concat(res.rows); cv.total = res.total; cv.summary = res.summary; cv.threshold = res.frequent_threshold; cv.period = res.period_days;
     cv.byRx = res.by_rx || []; cv.owners = res.owners || [];
     renderCoverage();
-  } catch (e) { body.innerHTML = `<tr><td colspan="10" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
+  } catch (e) { body.innerHTML = `<tr><td colspan="11" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
 }
 // 'did not meet' / 'met the assistant' are tracked but never counted as a call
 function notMetLine(r, period) {
@@ -723,7 +723,7 @@ function cvRowHtml(r) {
     <td>${stars(r.rating)}</td>
     <td class="wrap">${esc(r.locality || '—')}</td>
     <td><b>${r.period_visits}</b>${often ? '<span class="rp-tag often">Visited often</span>' : ''}${notMetLine(r, true)}</td>
-    <td>${r.total_visits}${notMetLine(r, false)}</td><td>${ago}</td><td>${esc(r.last_mr || '—')}</td>
+    <td>${r.total_visits}${notMetLine(r, false)}</td><td>${ago}</td><td>${r.days_since == null ? '<span class="cv-ago bad">—</span>' : `<b class="cv-ago ${d >= 30 ? 'bad' : d >= 14 ? 'warn' : 'ok'}" style="font-size:15px">${d}</b>`}</td><td>${esc(r.last_mr || '—')}</td>
     <td><a href="#" data-hist="${r.entity_type}:${r.id}">View history</a><br><a href="#" onclick="openOwnerPicker('${r.entity_type}', ${r.id}); return false;">Change owner</a></td></tr>`;
 }
 function renderCoverage() {
@@ -749,7 +749,7 @@ function renderCoverage() {
   $id('cv-owners').innerHTML = own.map(o => `<tr><td><a href="#" onclick="cvSetOwner(${o.owner_id}); return false;"><b>${esc(o.owner_name || 'Unknown')}</b></a></td><td>${o.total}</td>
     <td><b class="${o.attention ? 'cv-ago bad' : ''}">${o.attention}</b></td><td>${o.rx_attention}</td><td>${o.never}</td><td>${o.data_gaps}</td></tr>`).join('');
   $id('cv-rx-split').innerHTML = cv.byRx.map(x => `<span class="rp-tag ${rxCls(x.rx_status)}">${RX_LABEL[x.rx_status] || x.rx_status}: ${x.total} doctors · ${x.attention} need attention · ${x.never} never called</span>`).join('');
-  $id('cv-tbody').innerHTML = cv.rows.length ? cv.rows.map(cvRowHtml).join('') : `<tr><td colspan="10" class="loading-row">Nothing matches these filters.</td></tr>`;
+  $id('cv-tbody').innerHTML = cv.rows.length ? cv.rows.map(cvRowHtml).join('') : `<tr><td colspan="11" class="loading-row">Nothing matches these filters.</td></tr>`;
   $id('cv-count').textContent = cv.total ? `Showing ${cv.rows.length} of ${cv.total}` : '';
   $id('cv-more').style.display = cv.rows.length < cv.total ? '' : 'none';
 }

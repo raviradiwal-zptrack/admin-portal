@@ -367,7 +367,7 @@ const dr = { type: 'doctor', sel: new Set(), rows: [], total: 0, busy: null, aga
 async function initDirectory() {
   if (!dr.ready) {
     dr.ready = true;
-    try { await ensureOptions(); fillCityCluster('dr'); } catch (e) { /* the other filters still work */ }
+    try { await ensureOptions(); fillCityCluster('dr'); fillSelect('dr-owner', (rp.options ? rp.options.mrs : []).map(m => [m.id, m.full_name]), 'Any owner'); } catch (e) { /* the other filters still work */ }
   }
   loadDirectory(true);
 }
@@ -381,13 +381,13 @@ function dirSetType(t) {
   loadDirectory(true);
 }
 function dirReset() {
-  ['dr-q', 'dr-city', 'dr-area', 'dr-rx', 'dr-core', 'dr-rating', 'dr-show'].forEach(i => { $id(i).value = ''; });
+  ['dr-q', 'dr-city', 'dr-area', 'dr-rx', 'dr-core', 'dr-rating', 'dr-show', 'dr-owner'].forEach(i => { $id(i).value = ''; });
   if (rp.options) fillCityCluster('dr');
   loadDirectory(true);
 }
 function dirParams(extra = {}) {
   const v = (id) => $id(id).value.trim(), show = v('dr-show');
-  const p = { type: dr.type, q: v('dr-q'), city: v('dr-city'), area: v('dr-area'), rx_status: v('dr-rx'), core_status: v('dr-core'), min_rating: v('dr-rating'), sort: v('dr-sort'),
+  const p = { type: dr.type, q: v('dr-q'), city: v('dr-city'), area: v('dr-area'), rx_status: v('dr-rx'), core_status: v('dr-core'), min_rating: v('dr-rating'), owner_id: v('dr-owner'), sort: v('dr-sort'),
     flagged: show === 'flagged' ? '1' : '', duplicates: show === 'duplicates' ? '1' : '', ...extra };
   return new URLSearchParams(Object.entries(p).filter(([, x]) => x !== '' && x != null)).toString();
 }

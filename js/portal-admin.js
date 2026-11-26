@@ -424,10 +424,10 @@ async function loadTargets() {
 function renderTargets() {
   const b = tg.board, rows = b.rows.slice().sort((x, y) => (x.rank || 999) - (y.rank || 999) || String(x.full_name).localeCompare(String(y.full_name)));
   const cell = (r, k) => {
-    const t = r.targets[k], a = r.actual[k] || 0;
-    if (!(t > 0)) return `<span style="color:var(--text-muted)">${a}</span>`;
+    const t = r.targets[k], a = r.actual[k] || 0, all = k === 'rx_conversions' ? `<div style="font-size:11px;color:var(--text-muted)">All-time: <b>${r.actual.rx_conv_total || 0}</b></div>` : '';
+    if (!(t > 0)) return `<span style="color:var(--text-muted)">${a}</span>${all}`;
     const p = r.pct[k], good = p >= b.pace_pct;
-    return `<div><b>${a}</b> / ${t} <span class="rp-tag ${good ? 'presc' : 'often'}">${p}%</span></div><div style="height:5px;background:#eee;border-radius:3px;margin-top:3px;width:120px"><div style="height:5px;border-radius:3px;width:${Math.min(100, p)}%;background:${good ? '#2E7D3A' : '#C0392B'}"></div></div>`;
+    return `<div><b>${a}</b> / ${t} <span class="rp-tag ${good ? 'presc' : 'often'}">${p}%</span></div><div style="height:5px;background:#eee;border-radius:3px;margin-top:3px;width:120px"><div style="height:5px;border-radius:3px;width:${Math.min(100, p)}%;background:${good ? '#2E7D3A' : '#C0392B'}"></div></div>${all}`;
   };
   $id('tg-board').innerHTML = `<table class="user-table"><thead><tr><th>Rank</th><th>MR</th>${b.metrics.map(m => `<th>${esc(m.label)}</th>`).join('')}<th>Overall</th><th>Pace</th></tr></thead><tbody>${rows.length ? rows.map(r => `<tr>
       <td>${r.rank ? '#' + r.rank : '—'}</td><td><b>${esc(r.full_name)}</b></td>${b.metrics.map(m => `<td>${cell(r, m.key)}</td>`).join('')}

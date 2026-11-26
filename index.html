@@ -144,6 +144,7 @@
           <div class="field"><label>Medical Representative</label><select id="rf-mr"><option value="">All</option></select></div>
           <div class="field"><label>Call type</label>
             <select id="rf-type"><option value="">Doctors &amp; chemists</option><option value="doctor">Doctors only</option><option value="chemist">Chemists only</option></select></div>
+          <div class="field"><label>Did the MR meet?</label><select id="rf-meet"><option value="">Any</option><option value="met">Met the doctor</option><option value="not_met">Did not meet the doctor</option><option value="assistant">Met the assistant only</option></select></div>
         </div>
         <button type="button" class="more-link" id="rf-more-toggle" onclick="toggleMoreFilters()">More filters ▾</button>
         <div class="rf-grid" id="rf-more" style="display:none;margin-top:10px">
@@ -222,7 +223,8 @@
       </div>
       <div class="rf-quick"><span class="cv-label">Show first</span>
         <button class="rq cvs active" data-sort="priority" onclick="cvSetSort('priority')">Needs attention first</button>
-        <button class="rq cvs" data-sort="stale" onclick="cvSetSort('stale')">Longest without a call</button>
+        <button class="rq cvs" data-sort="stale" onclick="cvSetSort('stale')">Most days since last visit</button>
+        <button class="rq cvs" data-sort="days_low" onclick="cvSetSort('days_low')">Fewest days since last visit</button>
         <button class="rq cvs" data-sort="least" onclick="cvSetSort('least')">Least visited</button>
         <button class="rq cvs" data-sort="most" onclick="cvSetSort('most')">Most visited</button>
         <button class="rq cvs" data-sort="recent" onclick="cvSetSort('recent')">Recently visited</button>
@@ -238,6 +240,7 @@
         <div class="field"><label>Rating</label><select id="cv-rating"><option value="">Any</option><option value="5">5 stars</option><option value="4">4 stars or more</option><option value="3">3 stars or more</option></select></div>
         <div class="field"><label>Count visits in the last</label><select id="cv-period"><option value="7">7 days</option><option value="14">14 days</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></div>
         <div class="field"><label>Owner of the doctor (MR)</label><select id="cv-owner"><option value="">Any owner</option></select></div>
+        <div class="field"><label>Call outcome in that period</label><select id="cv-meet" onchange="loadCoverage(true)"><option value="">Any</option><option value="met">Met the doctor</option><option value="not_met">Did not meet the doctor</option><option value="assistant">Met the assistant only</option></select><div class="field-hint" style="font-size:11px;color:var(--text-muted)">Records with at least one call with this answer</div></div>
         <div class="field"><label>Visited by (MR)</label><select id="cv-mr"><option value="">Any MR</option></select><div class="field-hint" style="font-size:11px;color:var(--text-muted);margin-top:2px">Only records this MR has called; counts and dates are theirs.</div></div>
         <div class="field"><label>Name</label><input type="text" id="cv-q" placeholder="Doctor, clinic or store…" onkeydown="if(event.key==='Enter')loadCoverage(true)"></div>
       </div>
@@ -256,8 +259,8 @@
       <div id="cv-rx-split" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"></div></div>
     <div class="panel" style="padding:0;overflow-x:auto">
       <table class="user-table rp-tbl">
-        <thead><tr><th>Doctor / chemist</th><th>Status</th><th>Why it needs attention</th><th>Rating</th><th>Location</th><th id="cv-period-th">Visits (30 days)</th><th>All-time visits</th><th>Last visit</th><th>Last called by</th><th></th></tr></thead>
-        <tbody id="cv-tbody"><tr><td colspan="10" class="loading-row">Loading…</td></tr></tbody>
+        <thead><tr><th>Doctor / chemist</th><th>Status</th><th>Why it needs attention</th><th>Rating</th><th>Location</th><th id="cv-period-th">Visits (30 days)</th><th>All-time visits</th><th>Last visit</th><th title="Days since the last MET visit, counted from today">Days since last visit</th><th>Last called by</th><th></th></tr></thead>
+        <tbody id="cv-tbody"><tr><td colspan="11" class="loading-row">Loading…</td></tr></tbody>
       </table>
     </div>
     <div class="rp-foot"><span id="cv-count"></span><button class="ua-btn" id="cv-more" style="display:none" onclick="loadCoverage(false)">Load more</button></div>
@@ -315,6 +318,7 @@
       </div>
       <div class="rf-grid">
         <div class="field"><label>Name</label><input type="text" id="dr-q" placeholder="Name, clinic or store…" onkeydown="if(event.key==='Enter')loadDirectory(true)"></div>
+        <div class="field"><label>Owner (MR)</label><select id="dr-owner"><option value="">Any owner</option></select></div>
         <div class="field"><label>City</label><select id="dr-city" onchange="cityChanged('dr')"><option value="">Any city</option></select></div>
         <div class="field"><label>Locality</label><input type="text" id="dr-area" placeholder="e.g. Kothrud"></div>
         <div class="field" id="dr-rx-field"><label>RX status</label><select id="dr-rx"><option value="">All</option><option value="RX">RX</option><option value="NON_RX">Non-RX</option><option value="POTENTIAL">Potential</option></select></div>
