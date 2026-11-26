@@ -3,7 +3,7 @@
 // they still decide what each role may open, and showAdminView() still switches the screens exactly as before.
 
 const NAV_GROUPS = [
-  { id: 'home',   label: 'Home',                icon: '🏠', views: ['activity'] },
+  { id: 'home',   label: 'Home',                icon: '🏠', views: ['activity', 'calldays'] },
   { id: 'perf',   label: 'Performance',         icon: '📊', views: ['reports', 'coverage', 'targets'] },
   { id: 'att',    label: 'Attendance',          icon: '🗓', views: ['calendar', 'checklist', 'summary'] },
   { id: 'rec',    label: 'Doctors & chemists',  icon: '🩺', views: ['directory', 'maps'] },
@@ -12,7 +12,7 @@ const NAV_GROUPS = [
   { id: 'people', label: 'Users & territories', icon: '👥', views: ['users', 'areas'] },
   { id: 'data',   label: 'Data & audit',        icon: '🛡', views: ['health', 'audit'] }
 ];
-const NAV_TAB_LABEL = { activity: 'Home', reports: 'Calls & reports', coverage: 'Coverage', targets: 'Targets', calendar: 'Calendar', checklist: 'Start-day checklist', summary: 'Month summary',
+const NAV_TAB_LABEL = { activity: 'Home', calldays: 'Call-day plan', reports: 'Calls & reports', coverage: 'Coverage', targets: 'Targets', calendar: 'Calendar', checklist: 'Start-day checklist', summary: 'Month summary',
   directory: 'List', maps: 'Map', products: 'Products', samplestock: 'Sample stock', commission: 'Commission', users: 'Users', areas: 'Territories (working clusters)', health: 'Data health', audit: 'Audit log' };
 const navLast = {};          // the tab you were last on in each group, so clicking a group takes you back there
 
@@ -24,7 +24,7 @@ function navBuild() {
   const side = document.createElement('nav');
   side.id = 'sidebar'; side.setAttribute('aria-label', 'Main menu');
   const brand = document.createElement('div'); brand.className = 'sb-brand';
-  brand.innerHTML = '<span class="sb-logo">Z</span><span>Zivanta<small>Admin Portal</small></span>';
+  brand.innerHTML = '<span class="sb-logo">Z</span><span>Zivanta<small>Management Console · ZMC</small></span>';
   brand.onclick = () => showAdminView('activity');
   side.appendChild(brand);
   NAV_GROUPS.forEach(g => {
@@ -96,11 +96,12 @@ async function loadDash() {
   const today = todayStr(0), yest = todayStr(1), month = today.slice(0, 7);
   if (!dash.at) box.innerHTML = '<div class="loading-row">Loading the dashboard…</div>';
   const safe = (p) => p.catch(() => null);
-  const [ov, ovPrev, cov, sc] = await Promise.all([
+  const [ov, ovPrev, cov, sc, cdw] = await Promise.all([
     safe(api('/admin/daily-overview?date=' + today)),
     dashDow(yest) === 0 ? Promise.resolve(null) : safe(api('/admin/daily-overview?date=' + yest)),   // a Sunday is not a missed day
     safe(api('/reports/coverage?limit=1&period_days=30')),
-    safe(api('/targets/scorecard?month=' + month))
+    safe(api('/targets/scorecard?month=' + month)),
+    safe(api('/wall?range=today&scope=team'))
   ]);
   dash.ov = ov; dash.ovPrev = ovPrev; dash.at = Date.now(); dash.busy = false;
   const tiles = [];
@@ -118,6 +119,10 @@ async function loadDash() {
     const ranked = sc.rows.filter(r => r.overall_pct !== null), ok = ranked.filter(r => r.on_track).length;
     if (ranked.length) tiles.push({ id: 'targets', label: 'MRs on track for targets', big: `${ok} of ${ranked.length}`, sub: `${sc.pace_pct}% of the month gone`, warn: ok < ranked.length });
   }
+  if (cdw && cdw.calls && cdw.calls[0]) {
+    const list = cdw.calls[0].doctors, open = list.filter(d => !d.done).length;
+    tiles.push({ id: 'calldays', label: 'Call-day doctors today', big: list.length, sub: list.length ? `${open} not called yet` : 'No RX / Potential call days', warn: open > 0 });
+  }
   if (ovPrev) { const n = ovPrev.not_started.length; tiles.push({ id: 'missed', label: 'Missed yesterday', big: n, sub: n ? 'MRs with no start and no calls' : 'No missed days', warn: n > 0 }); }
   if (!tiles.length) { box.innerHTML = ''; return; }
   box.innerHTML = tiles.map(t => `<button type="button" class="dt${t.warn ? ' warn' : ''}" onclick="dashOpen('${t.id}')"><span class="dt-l">${esc(t.label)}</span><span class="dt-b">${esc(String(t.big))}</span><span class="dt-s">${t.subHtml || esc(t.sub)}</span></button>`).join('');
@@ -130,6 +135,7 @@ function dashModal(title, html) {
 }
 function dashOpen(id) {
   const ov = dash.ov, prev = dash.ovPrev;
+  if (id === 'calldays') return showAdminView('calldays');
   if (id === 'started' && ov) {
     const rows = ov.mrs.filter(m => m.role === 'mr').map(m => {
       const st = m.status === 'not_started' ? '<span class="dm-bad">Not started</span>' : m.status === 'off' ? `Off${m.mark ? ' · ' + esc(m.mark.title || m.mark.day_type) : ''}` : `Started ${esc(hm(m.day_started_at))}${m.status === 'closed' ? ' · day ended' : ''}`;

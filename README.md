@@ -1,4 +1,4 @@
-# Zivanta Admin Portal
+# Zivanta ZMC (Zivanta Management Console)
 
 A separate website (not the mobile PWA) for reviewing daily MR field
 activity in depth: pick a date and an MR, see everything they logged that

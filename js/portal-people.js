@@ -595,6 +595,7 @@ async function openRecordEditor(type, id, from) {
         <select id="rec-owner_id" data-initial="${esc(effectiveOwner)}">${team.map(u => `<option value="${u.id}"${String(u.id) === String(effectiveOwner) ? ' selected' : ''}>${esc(u.full_name)}${u.role === 'admin' ? ' (Admin)' : u.role === 'super' ? ' (Super User)' : ''}</option>`).join('')}</select>
         <div style="font-size:12px;color:var(--text-muted);margin-top:3px">The owner's Wall shows this ${type}'s scheduled calls, birthdays and anniversaries. Changing it updates every list, report and map at once.</div></div>`;
     }
+    rec.row = row; recExtrasHtml(type, row, o);
   } catch (e) {
     $id('rec-title').textContent = 'Could not open this record';
     $id('rec-error').textContent = e.message; $id('rec-error').style.display = 'block';
@@ -624,6 +625,7 @@ async function saveRecordEditor() {
     if (loc === null) { $id('rec-error').textContent = 'Choose the locality from the list — it cannot be typed freely.'; $id('rec-error').style.display = 'block'; return; }
     body.locality = loc;
   }
+  if (rec.type === 'doctor' && $id('mrd-mon-on')) { const md = readRecMrDays(); if (md.error) return fail(md.error); body.mr_days = md.value; }
   const ownerSel = $id('rec-owner_id');
   if (ownerSel && ownerSel.value !== ownerSel.dataset.initial) body.owner_id = Number(ownerSel.value);   // only when the Admin actually changed it
   const nameKey = rec.type === 'doctor' ? 'name' : 'store_name';
@@ -632,11 +634,99 @@ async function saveRecordEditor() {
   try {
     await api(`/${rec.type === 'doctor' ? 'doctors' : 'chemists'}/${rec.id}`, { method: 'PUT', body: JSON.stringify(body) });
     closeRecordEditor();
-    if (rec.from === 'history') await openHistory(rec.type, rec.id);
+    if (rec.from === 'calldays') { await loadCallDays(); notify('Saved'); }
+    else if (rec.from === 'history') await openHistory(rec.type, rec.id);
     else if (rec.from === 'map') await mpRunSearch();            // the map shows the change straight away
     else { await loadDirectory(true); drFlash('Saved'); }
   } catch (e) { fail(e.message); }
   finally { btn.disabled = false; btn.textContent = 'Save'; }
+}
+// ----- extra sections in the editor: MR call days, linked chemists / doctors, prescribed products (the same things the MR app can change) -----
+const MRD_KEYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat']];
+function mrdNorm(md) { const o = {}; MRD_KEYS.forEach(([k]) => { const d = md && typeof md === 'object' ? md[k] : null; o[k] = { available: !d || d.available !== false, from: d && d.from || '', to: d && d.to || '' }; }); return o; }
+function mrdRowsHtml(md) {
+  const days = mrdNorm(md);
+  return MRD_KEYS.map(([k, t]) => { const d = days[k], any = !d.from && !d.to;
+    return `<div class="mrd-row"><label class="mrd-day"><input type="checkbox" id="mrd-${k}-on" ${d.available ? 'checked' : ''} onchange="mrdToggle('${k}')"> ${t}</label>
+      <label class="mrd-any"><input type="checkbox" id="mrd-${k}-any" ${any ? 'checked' : ''} ${d.available ? '' : 'disabled'} onchange="mrdToggle('${k}')"> Any time</label>
+      <input type="time" id="mrd-${k}-from" value="${esc(d.from)}" ${d.available && !any ? '' : 'disabled'}> – <input type="time" id="mrd-${k}-to" value="${esc(d.to)}" ${d.available && !any ? '' : 'disabled'}></div>`; }).join('');
+}
+function mrdToggle(k) {
+  const on = $id(`mrd-${k}-on`).checked, any = $id(`mrd-${k}-any`);
+  any.disabled = !on;
+  ['from', 'to'].forEach(x => { $id(`mrd-${k}-${x}`).disabled = !on || any.checked; });
+}
+function mrdReset() { $id('mrd-rows').innerHTML = mrdRowsHtml(null); }
+function readRecMrDays() {
+  const days = {}; let allDefault = true;
+  for (const [k, t] of MRD_KEYS) {
+    const on = $id(`mrd-${k}-on`).checked, any = $id(`mrd-${k}-any`).checked, from = $id(`mrd-${k}-from`).value, to = $id(`mrd-${k}-to`).value;
+    if (!on) { days[k] = { available: false, from: null, to: null }; allDefault = false; continue; }
+    if (any) { days[k] = { available: true, from: null, to: null }; continue; }
+    if (!from || !to) return { error: `${t}: give both a start and an end time, or tick "Any time".` };
+    if (from >= to) return { error: `${t}: the start time must be before the end time.` };
+    days[k] = { available: true, from, to }; allDefault = false;
+  }
+  return { value: allDefault ? null : days };
+}
+function recLinksHtml(type, row) {
+  const list = type === 'doctor' ? (row.attached_chemists || []) : (row.attached_doctors || []);
+  return `<div class="rec-sub"><b>${type === 'doctor' ? 'Linked chemists' : 'Linked doctors'}</b>
+    ${list.length ? list.map(x => `<div class="rec-li"><span>${esc(type === 'doctor' ? (x.display_name || x.store_name) : x.name)}${x.hospital_name ? ' · ' + esc(x.hospital_name) : ''}</span><button type="button" class="ua-btn danger" onclick="recUnlink(${x.id})">Remove</button></div>`).join('') : '<div class="rec-li" style="color:var(--text-muted)">None linked yet</div>'}
+    <input type="text" id="rec-link-q" placeholder="${type === 'doctor' ? 'Search a chemist to link…' : 'Search a doctor to link…'}" oninput="recLinkSearch()" autocomplete="off">
+    <div id="rec-link-res" class="rec-res"></div></div>`;
+}
+function recProductsHtml(row) {
+  const list = row.prescribed_products || [], prods = ((rp.options || {}).products || []);
+  return `<div class="rec-sub"><b>Products this doctor prescribes</b>
+    ${list.length ? list.map(x => `<div class="rec-li"><span>${esc(x.name)}${x.quantity ? ' × ' + Number(x.quantity).toLocaleString('en-IN') : ''}${x.notes ? ' · ' + esc(x.notes) : ''}</span><button type="button" class="ua-btn danger" onclick="recDelProduct(${x.id})">Remove</button></div>`).join('') : '<div class="rec-li" style="color:var(--text-muted)">None recorded yet</div>'}
+    <div class="rec-add"><select id="rec-prod">${'<option value="">Add a product…</option>' + prods.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select>
+    <input type="number" id="rec-prod-qty" min="1" placeholder="Quantity (optional)"><button type="button" class="ua-btn" onclick="recAddProduct()">Add</button></div></div>`;
+}
+function recExtrasHtml(type, row, o) {
+  let h = '';
+  if (type === 'doctor') h += `<div class="rec-sub"><b>MR call days</b><div style="font-size:12px;color:var(--text-muted);margin:2px 0 6px">The days (and hours) this doctor takes MR calls. RX and Potential doctors show on the MR's Wall and in the Call-day plan on these days. All six days open = no fixed call days.</div>
+    <div id="mrd-rows">${mrdRowsHtml(row.mr_days)}</div><button type="button" class="ua-btn" onclick="mrdReset()">Reset to all days</button></div>`;
+  h += `<div id="rec-links">${recLinksHtml(type, row)}</div>`;
+  if (type === 'doctor') h += `<div id="rec-prods">${recProductsHtml(row)}</div>`;
+  $id('rec-body').insertAdjacentHTML('beforeend', `<div style="grid-column:1/-1" id="rec-extras">${h}</div>`);
+}
+async function recRefreshExtras() {
+  try {
+    const row = await api(`/${rec.type === 'doctor' ? 'doctors' : 'chemists'}/${rec.id}`); rec.row = row;
+    if ($id('rec-links')) $id('rec-links').innerHTML = recLinksHtml(rec.type, row);            // the call-days block is left alone, so nothing typed there is lost
+    if ($id('rec-prods')) $id('rec-prods').innerHTML = recProductsHtml(row);
+  } catch (e) { notify("Couldn't refresh — " + e.message); }
+}
+let recLinkTimer;
+function recLinkSearch() {
+  clearTimeout(recLinkTimer);
+  recLinkTimer = setTimeout(async () => {
+    const q = $id('rec-link-q').value.trim(), box = $id('rec-link-res');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    try {
+      const res = await api(`/reports/records?q=${encodeURIComponent(q)}&type=${rec.type === 'doctor' ? 'chemist' : 'doctor'}&limit=8`);
+      box.innerHTML = res.rows.length ? res.rows.map(r => `<div class="rec-li pick" onclick="recAddLink(${r.id})"><span>${esc(r.name)}${r.locality ? ' · ' + esc(r.locality) : ''}</span><span class="rp-tag">Link</span></div>`).join('') : '<div class="rec-li" style="color:var(--text-muted)">No match</div>';
+    } catch (e) { box.innerHTML = `<div class="rec-li" style="color:#C0392B">${esc(e.message)}</div>`; }
+  }, 250);
+}
+async function recAddLink(otherId) {
+  const d = rec.type === 'doctor' ? rec.id : otherId, c = rec.type === 'doctor' ? otherId : rec.id;
+  try { await api('/links/doctor-chemist', { method: 'POST', body: JSON.stringify({ doctor_id: d, chemist_id: c }) }); await recRefreshExtras(); } catch (e) { notify("Couldn't link — " + e.message); }
+}
+async function recUnlink(otherId) {
+  if (!confirm('Remove this link (and the products linked through it)?')) return;
+  const d = rec.type === 'doctor' ? rec.id : otherId, c = rec.type === 'doctor' ? otherId : rec.id;
+  try { await api(`/links/doctor-chemist/${d}/${c}`, { method: 'DELETE' }); await recRefreshExtras(); } catch (e) { notify("Couldn't remove — " + e.message); }
+}
+async function recAddProduct() {
+  const pid = Number($id('rec-prod').value), qty = $id('rec-prod-qty').value;
+  if (!pid) return notify('Choose a product.');
+  try { await api(`/doctors/${rec.id}/products`, { method: 'POST', body: JSON.stringify({ product_id: pid, quantity: qty ? Number(qty) : null }) }); await recRefreshExtras(); } catch (e) { notify("Couldn't add — " + e.message); }
+}
+async function recDelProduct(linkId) {
+  if (!confirm('Remove this product from the doctor?')) return;
+  try { await api(`/doctors/${rec.id}/products/${linkId}`, { method: 'DELETE' }); await recRefreshExtras(); } catch (e) { notify("Couldn't remove — " + e.message); }
 }
 async function deleteRecordFromEditor() {
   const name = $id('rec-title').textContent.replace(/^Edit [a-z]+ — /, '');

@@ -426,3 +426,12 @@ body.map-tab .mp-wrap, body.map-tab.has-subtabs .mp-wrap { height: 100vh; min-he
 
 .ver-chip { margin-left:auto; margin-right:10px; background:rgba(255,255,255,0.12); border:none; color:#fff; padding:5px 10px; border-radius:999px; font-size:12px; font-weight:600; cursor:pointer; }
 .ver-chip.stale { background:#E67E22; }
+
+/* editor extras: MR call days, links, products */
+.rec-sub { border-top:1px solid var(--border); padding-top:10px; margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+.mrd-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:3px 0; }
+.mrd-day { width:64px; font-weight:600; } .mrd-any { font-size:13px; color:var(--text-muted); }
+.rec-li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; background:var(--bg); border-radius:8px; font-size:13px; }
+.rec-li.pick { cursor:pointer; } .rec-li.pick:hover { background:var(--purple-tint); }
+.rec-add { display:flex; gap:6px; flex-wrap:wrap; } .rec-add select, .rec-add input, #rec-link-q { padding:7px 8px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font-size:13px; }
+.rec-res { display:flex; flex-direction:column; gap:4px; }

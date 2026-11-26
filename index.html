@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Zivanta Admin Portal — Daily Activity</title>
+<title>Zivanta Management Console (ZMC) — Daily Activity</title>
 <link rel="stylesheet" href="css/portal.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.css">
@@ -17,7 +17,7 @@
 <div id="login-screen">
   <div class="login-box">
     <div class="login-logo">Z</div>
-    <h1>Zivanta Admin Portal</h1>
+    <h1>Zivanta Management Console</h1>
     <p>Daily field-activity review — admin access only</p>
     <div class="login-error" id="login-error"></div>
     <form id="login-form">
@@ -31,9 +31,10 @@
 <!-- APP -->
 <div id="app-screen">
   <div class="topbar">
-    <h1 onclick="showAdminView('activity')" style="cursor:pointer" title="Back to Home">Zivanta Admin Portal</h1>
+    <h1 onclick="showAdminView('activity')" style="cursor:pointer" title="Back to Home">Zivanta Management Console</h1>
     <div class="topnav">
       <button id="nav-activity" class="active" onclick="showAdminView('activity')" title="Home — daily activity">🏠 Home</button>
+      <button id="nav-calldays" style="display:none" onclick="showAdminView('calldays')" title="RX and Potential doctors due a call today, per MR: remind or hand over">Call-day plan</button>
       <button id="nav-reports" style="display:none" onclick="showAdminView('reports')">Reports</button>
       <button id="nav-coverage" style="display:none" onclick="showAdminView('coverage')" title="Which doctors / chemists are neglected or visited too often">Coverage</button>
       <button id="nav-directory" style="display:none" onclick="showAdminView('directory')" title="Find, filter and edit doctors and chemists">Doctors &amp; chemists</button>
@@ -105,7 +106,7 @@
         <tbody>
           <tr><td>Mobile app: visits, samples, gifts, stock, map, Start/End Day</td><td>✓</td><td>✓</td><td>✓</td></tr>
           <tr><td>Add / edit doctors &amp; chemists, flag a bad listing</td><td>✓</td><td>✓</td><td>✓</td></tr>
-          <tr><td>Admin portal: Home (daily activity), Reports, doctor/chemist history, replying to visits</td><td>—</td><td>✓</td><td>✓</td></tr>
+          <tr><td>ZMC: Home (daily activity), Reports, doctor/chemist history, replying to visits</td><td>—</td><td>✓</td><td>✓</td></tr>
           <tr><td>Flagged queue &amp; deleting a doctor/chemist (with all its history)</td><td>—</td><td>—</td><td>✓</td></tr>
           <tr><td>Products tab (add, edit, remove products)</td><td>—</td><td>—</td><td>✓</td></tr>
           <tr><td>Activity tab — doctor commission paid (see, add, edit, delete)</td><td>—</td><td>—</td><td>✓</td></tr>
@@ -266,6 +267,41 @@
       </table>
     </div>
     <div class="rp-foot"><span id="cv-count"></span><button class="ua-btn" id="cv-more" style="display:none" onclick="loadCoverage(false)">Load more</button></div>
+  </div>
+
+  <div id="calldays-view" class="reports-view" style="display:none">
+    <div class="uv-head"><h2>Call-day plan</h2><span style="font-size:13px;color:var(--text-muted)">RX and Potential doctors whose MR-call day is today (or soon): who is due, who has called, and what you can do about it</span></div>
+    <div class="panel">
+      <div class="rf-grid">
+        <div class="field"><label>Period</label><select id="cd-range" onchange="cdRangeChanged()"><option value="today">Today</option><option value="two">Today &amp; tomorrow</option><option value="week">Rest of this week</option><option value="n7">Next 7 days</option><option value="n14">Next 14 days</option><option value="n21" selected>Next 21 days</option><option value="month">Rest of this month</option><option value="nextmonth">Next month</option><option value="custom">Custom dates…</option></select></div>
+        <div class="field" id="cd-from-f" style="display:none"><label>From</label><input type="date" id="cd-from" onchange="loadCallDays()"></div>
+        <div class="field" id="cd-to-f" style="display:none"><label>To</label><input type="date" id="cd-to" onchange="loadCallDays()"></div>
+        <div class="field"><label>Medical Representative</label><select id="cd-mr" onchange="loadCallDays()"><option value="">All MRs</option></select></div>
+        <div class="field"><label>Show</label><select id="cd-show" onchange="renderCallDays()"><option value="">All</option><option value="open">Not called yet</option><option value="done">Fully called</option></select></div>
+        <div class="field"><label>Doctor type</label><select id="cd-rx" onchange="renderCallDays()"><option value="">RX and Potential</option><option value="RX">RX only</option><option value="POTENTIAL">Potential only</option></select></div>
+        <div class="field"><label>List as</label><select id="cd-group" onchange="renderCallDays()"><option value="doctor" selected>One row per doctor</option><option value="date">One row per call day</option></select></div>
+      </div>
+    </div>
+    <div class="rp-cards" id="cd-cards"></div>
+    <div class="panel" id="cd-bar" style="display:none">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <b id="cd-selcount">0 selected</b>
+        <button class="ua-btn" onclick="cdSelect('open')">Select all not called</button>
+        <button class="ua-btn" onclick="cdSelect('none')">Clear</button>
+        <span style="flex:1"></span>
+        <button class="primary ua-btn" id="cd-remind" onclick="cdRemind()">Send reminder to their MR</button>
+        <select id="cd-give" style="padding:7px 8px;border:1px solid var(--border);border-radius:8px"><option value="">Give to another MR…</option></select>
+        <button class="ua-btn" id="cd-giveGo" onclick="cdGive()">Give for this day</button>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:6px">A reminder or hand-over arrives as a task on the MR's Wall (with a phone notification if they switched reminders on). It stays there until they tick it done. "Change owner" in a row moves the doctor to another MR for good.</div>
+    </div>
+    <div class="panel" style="padding:0;overflow-x:auto">
+      <table class="user-table rp-tbl">
+        <thead><tr><th></th><th>MR (owner)</th><th>Doctor</th><th>Status</th><th>Locality</th><th>Call day(s)</th><th>Time window</th><th>Called?</th><th>Actions</th></tr></thead>
+        <tbody id="cd-tbody"><tr><td colspan="9" class="loading-row">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="rp-foot"><span id="cd-count"></span></div>
   </div>
 
   <div id="checklist-view" class="reports-view" style="display:none">
@@ -822,7 +858,7 @@
   </div>
 </div>
 
-<script>window.ZIVANTA_VERSION = "2.28.6";</script>
+<script>window.ZIVANTA_VERSION = "2.29.0";</script>
 <script>window.ZIVANTA_ENV = "uat"; window.ZIVANTA_API_BASE = "https://zivanta-uat-api.onrender.com/api";</script>
 <script>
 (function () {   // TEST (UAT) copy only: a clear strip on every screen so nobody mistakes it for the live system

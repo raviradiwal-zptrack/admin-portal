@@ -146,7 +146,7 @@ let profileTab = false;                  // true in a tab that was opened from a
 function closeHistory() {
   if (profileTab) {                      // this tab IS the profile: close it (the browser only allows this for a tab we opened); otherwise go to the directory
     if (window.close) window.close();
-    setTimeout(() => { profileTab = false; $id('reports-view').classList.remove('profile-mode'); document.title = 'Zivanta Admin Portal'; if (window.location) window.location.hash = ''; showAdminView('directory'); }, 250);
+    setTimeout(() => { profileTab = false; $id('reports-view').classList.remove('profile-mode'); document.title = 'Zivanta Management Console (ZMC)'; if (window.location) window.location.hash = ''; showAdminView('directory'); }, 250);
     return;
   }
   $id('rs-history').innerHTML = '';
@@ -689,6 +689,121 @@ function exportChecklistCsv() {
   downloadCsv(`zivanta-start-day-checklist-${istDate(0)}.csv`,
     ['Date', 'MR', 'Day started', 'Helmet', 'i-Card', 'Brochure', 'Samples', 'Result'],
     ck.rows.map(r => [r.work_date, r.mr_name, hm(r.started_at), ...CK_KEYS.map(([k]) => r.checklist ? (r.checklist[k] === false ? 'No' : 'Yes') : 'Not reported'), r.checklist ? (checkMissing(r.checklist).length ? 'Missing: ' + checkMissing(r.checklist).join(', ') : 'All yes') : 'Not reported']));
+}
+
+
+// ===== Home → Call-day plan: RX and Potential doctors due a call (from the MR-call days), with remind / hand-over =====
+// A period can be a day, a week, the rest of the month, the next 2-3 weeks, next month or any dates (up to 92 days), so the coming weeks can be handed to the MRs in one go.
+const cd = { rows: [], sel: new Set(), loaded: false };
+const cdAdd = (ymd, n) => new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10) + n)).toISOString().slice(0, 10);
+function cdPeriod() {
+  const v = $id('cd-range').value, t = istDate(0), dow = new Date(t + 'T12:00:00Z').getUTCDay();
+  const eom = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 0)).toISOString().slice(0, 10);
+  const nm1 = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 1)).toISOString().slice(0, 10), nm2 = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) + 1, 0)).toISOString().slice(0, 10);
+  return v === 'today' ? [t, t] : v === 'two' ? [t, cdAdd(t, 1)] : v === 'week' ? [t, cdAdd(t, dow === 0 ? 0 : 7 - dow)]
+    : v === 'n7' ? [t, cdAdd(t, 6)] : v === 'n14' ? [t, cdAdd(t, 13)] : v === 'n21' ? [t, cdAdd(t, 20)] : v === 'month' ? [t, eom] : v === 'nextmonth' ? [nm1, nm2]
+    : [$id('cd-from').value || t, $id('cd-to').value || cdAdd($id('cd-from').value || t, 6)];
+}
+function cdRangeChanged() {
+  const custom = $id('cd-range').value === 'custom';
+  $id('cd-from-f').style.display = custom ? '' : 'none'; $id('cd-to-f').style.display = custom ? '' : 'none';
+  if (custom && !$id('cd-from').value) { $id('cd-from').value = istDate(0); $id('cd-to').value = cdAdd(istDate(0), 20); }
+  $id('cd-group').value = ['today', 'two'].includes($id('cd-range').value) ? 'date' : 'doctor';
+  loadCallDays();
+}
+async function initCallDays() {
+  if (!cd.loaded) {
+    cd.loaded = true;
+    try { await ensureOptions(); } catch (e) { /* the filters still work without the list */ }
+    const mrs = ((rp.options || {}).mrs || []).filter(u => u.active !== false);
+    fillSelect('cd-mr', mrs.map(u => [u.id, u.full_name]), 'All MRs');
+    fillSelect('cd-give', mrs.map(u => [u.id, u.full_name]), 'Give to another MR…');
+  }
+  loadCallDays();
+}
+async function loadCallDays() {
+  $id('cd-tbody').innerHTML = `<tr><td colspan="9" class="loading-row">Loading…</td></tr>`;
+  try {
+    const [from, to] = cdPeriod();
+    const qs = new URLSearchParams({ from, to, scope: 'team' });
+    if ($id('cd-mr').value) qs.set('mr_id', $id('cd-mr').value);
+    const res = await api('/wall?' + qs.toString());
+    cd.rows = [];
+    (res.calls || []).forEach(day => day.doctors.forEach(d => cd.rows.push({ ...d, date: day.date })));
+    cd.sel = new Set();
+    renderCallDays();
+  } catch (e) { $id('cd-tbody').innerHTML = `<tr><td colspan="9" class="loading-row">Couldn't load — ${esc(e.message)}</td></tr>`; }
+}
+// one display item per doctor (all their call days in the period) or one per doctor and date
+function cdItems() {
+  const byDoc = $id('cd-group').value === 'doctor', m = new Map();
+  cd.rows.forEach(r => {
+    const key = byDoc ? 'd' + r.id : r.date + '|' + r.id;
+    if (!m.has(key)) m.set(key, { key, id: r.id, name: r.name, locality: r.locality, rx_status: r.rx_status, owner_id: r.owner_id, owner_name: r.owner_name, dates: [] });
+    m.get(key).dates.push({ date: r.date, from: r.from, to: r.to, done: !!r.done });
+  });
+  const show = $id('cd-show').value, rx = $id('cd-rx').value;
+  m.forEach(it => it.dates.sort((a, b) => a.date.localeCompare(b.date)));
+  return [...m.values()].filter(it => (!rx || it.rx_status === rx) && (!show || (show === 'done' ? it.dates.every(x => x.done) : it.dates.some(x => !x.done))))
+    .sort((a, b) => String(a.owner_name).localeCompare(String(b.owner_name)) || String(a.name).localeCompare(String(b.name)) || a.dates[0].date.localeCompare(b.dates[0].date));
+}
+const cdDmy = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+function renderCallDays() {
+  const items = cdItems(), all = cd.rows, admin = isAdminUser();
+  const rx = $id('cd-rx').value, base = all.filter(r => !rx || r.rx_status === rx);
+  const stat = (n, l) => `<div class="rp-cardstat"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  $id('cd-cards').innerHTML = stat(new Set(base.map(r => r.id)).size, 'Doctors') + stat(base.length, 'Calls due') + stat(base.filter(r => r.done).length, 'Called') + stat(base.filter(r => !r.done).length, 'Not called yet') + stat(new Set(base.map(r => r.owner_id)).size, 'MRs involved');
+  $id('cd-bar').style.display = admin && items.length ? '' : 'none';
+  $id('cd-tbody').innerHTML = items.length ? items.map(it => {
+    const total = it.dates.length, done = it.dates.filter(x => x.done).length;
+    const wins = [...new Set(it.dates.map(x => x.from || x.to ? (x.from || '') + ' – ' + (x.to || '') : 'Any time'))];
+    const status = total === 1 ? (done ? '<span style="color:#2E7D3A;font-weight:700">✔ Called</span>' : '<span style="color:#C0392B;font-weight:700">Not yet</span>')
+      : `<span style="font-weight:700;color:${done === total ? '#2E7D3A' : done ? '#8A5A00' : '#C0392B'}">${done} of ${total} called</span>`;
+    return `<tr>
+      <td>${admin ? `<input type="checkbox" class="cd-chk" ${cd.sel.has(it.key) ? 'checked' : ''} onchange="cdToggle('${it.key}', this.checked)">` : ''}</td>
+      <td><b>${esc(it.owner_name || '—')}</b></td>
+      <td><a href="#" data-hist="doctor:${it.id}">${esc(it.name)}</a></td>
+      <td>${rxTag(it.rx_status)}</td><td>${esc(it.locality || '—')}</td>
+      <td class="wrap">${it.dates.map(x => `<span class="cd-date${x.done ? ' done' : ''}">${cdDmy(x.date)}${x.done ? ' ✔' : ''}</span>`).join(' ')}</td>
+      <td>${esc(wins.join(', '))}</td><td>${status}</td>
+      <td>${admin ? `<a href="#" onclick="openRecordEditor('doctor', ${it.id}, 'calldays'); return false;">Edit call days</a><br><a href="#" onclick="openOwnerPicker('doctor', ${it.id}); return false;">Change owner</a>` : ''}</td></tr>`;
+  }).join('') : `<tr><td colspan="9" class="loading-row">${all.length ? 'Nothing matches these choices.' : 'No RX or Potential doctors have a call day in this period.'}</td></tr>`;
+  $id('cd-count').textContent = items.length ? `${items.length} ${$id('cd-group').value === 'doctor' ? 'doctor' : 'row'}${items.length === 1 ? '' : 's'}` : '';
+  cdSelUi();
+}
+function cdToggle(k, on) { if (on) cd.sel.add(k); else cd.sel.delete(k); cdSelUi(); }
+function cdSelect(mode) {
+  cd.sel = new Set(mode === 'open' ? cdItems().filter(it => it.dates.some(x => !x.done)).map(it => it.key) : []);
+  renderCallDays();
+}
+function cdSelUi() { const n = cd.sel.size; $id('cd-selcount').textContent = `${n} selected`; $id('cd-remind').disabled = !n; $id('cd-giveGo').disabled = !n; }
+// one task per doctor: it lists the call days still to do (days already called are left out)
+function cdLine(it, extra) {
+  const todo = it.dates.filter(x => !x.done).map(x => x.date), days = (todo.length ? todo : it.dates.map(x => x.date)).map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }));
+  return `Call ${it.name}${it.locality ? ' – ' + it.locality : ''} (${days.length > 1 ? 'call days: ' : 'call day '}${days.join(', ')})${extra || ''}`;
+}
+async function cdSend(groups, doneText) {                     // groups: Map(user_id -> [lines])
+  let n = 0;
+  for (const [uid, lines] of groups) {
+    for (let i = 0; i < lines.length; i += 40) { await api('/wall/tasks/bulk', { method: 'POST', body: JSON.stringify({ user_id: uid, text: lines.slice(i, i + 40).join('\n') }) }); }
+    n += lines.length;
+  }
+  notify(`${doneText}: ${n} task${n === 1 ? '' : 's'} sent.`);
+  cd.sel = new Set(); renderCallDays();
+}
+async function cdRemind() {
+  const picked = cdItems().filter(it => cd.sel.has(it.key) && it.owner_id), g = new Map();
+  picked.forEach(it => { if (!g.has(it.owner_id)) g.set(it.owner_id, []); g.get(it.owner_id).push(cdLine(it)); });
+  if (!g.size) return;
+  try { await cdSend(g, 'Reminder sent to ' + g.size + ' MR' + (g.size === 1 ? '' : 's')); } catch (e) { notify("Couldn't send — " + e.message); }
+}
+async function cdGive() {
+  const to = Number($id('cd-give').value);
+  if (!to) return notify('Choose the MR to give these calls to.');
+  const picked = cdItems().filter(it => cd.sel.has(it.key));
+  if (!picked.length) return;
+  const g = new Map([[to, picked.map(it => cdLine(it, ` – covering for ${it.owner_name || 'another MR'}`))]]);
+  try { await cdSend(g, 'Given to ' + ($id('cd-give').selectedOptions[0].textContent)); } catch (e) { notify("Couldn't send — " + e.message); }
 }
 
 // ===== Coverage: neglected vs over-visited doctors and chemists =====
