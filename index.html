@@ -72,7 +72,12 @@
         <div class="field"><label>Alert if an MR has not started by</label><input type="time" id="st-a-start"></div>
         <div class="field"><label>Alert if the day is not ended by</label><input type="time" id="st-a-end"></div>
         <div class="field"><label>Low sample stock: at or below</label><input type="number" id="st-a-low" min="0"></div>
+        <div class="field"><label>Phone reminders</label><select id="st-r-on"><option value="true">On</option><option value="false">Off</option></select></div>
+        <div class="field"><label>Morning reminder at</label><input type="time" id="st-r-morning"></div>
+        <div class="field"><label>Evening reminder at</label><input type="time" id="st-r-evening"></div>
       </div>
+      <p style="font-size:12.5px;color:var(--text-muted);margin:10px 0 4px">Reminders go only for the tasks you give an MR and for RX / Potential doctors on their call days. Doctors with no call days get none.</p>
+      <div class="field" style="margin-top:8px"><label>Quick responses on the MR's call screen (one per line, up to 24)</label><textarea id="st-qr" rows="9" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--border);border-radius:8px;font:inherit"></textarea></div>
       <div class="rf-actions"><button class="primary" onclick="saveSettingsPanel()">Save settings</button></div>
     </div>
     <div class="panel" style="padding:0;overflow-x:auto">

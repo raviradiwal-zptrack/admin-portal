@@ -387,13 +387,17 @@ async function loadSettingsPanel() {
     $id('st-loc-on').value = String(s.call_location.enabled); $id('st-loc-max').value = s.call_location.max_m;
     $id('st-f-core').value = s.visit_frequency.doctor_core; $id('st-f-non').value = s.visit_frequency.doctor_non_core; $id('st-f-chem').value = s.visit_frequency.chemist;
     $id('st-a-start').value = s.alerts.start_by; $id('st-a-end').value = s.alerts.end_by; $id('st-a-low').value = s.alerts.low_sample;
+    $id('st-r-on').value = String(s.reminders.enabled); $id('st-r-morning').value = s.reminders.morning; $id('st-r-evening').value = s.reminders.evening;
+    $id('st-qr').value = (s.quick_responses.items || []).join('\n');
   } catch (e) { $id('st-msg').textContent = "Couldn't load the settings — " + e.message; }
 }
 async function saveSettingsPanel() {
   const n = (id) => Number($id(id).value);
   const body = { call_location: { enabled: $id('st-loc-on').value === 'true', max_m: n('st-loc-max') },
     visit_frequency: { doctor_core: n('st-f-core'), doctor_non_core: n('st-f-non'), chemist: n('st-f-chem') },
-    alerts: { start_by: $id('st-a-start').value, end_by: $id('st-a-end').value, low_sample: n('st-a-low') } };
+    alerts: { start_by: $id('st-a-start').value, end_by: $id('st-a-end').value, low_sample: n('st-a-low') },
+    reminders: { enabled: $id('st-r-on').value === 'true', morning: $id('st-r-morning').value, evening: $id('st-r-evening').value },
+    quick_responses: { items: $id('st-qr').value.split(/\r?\n/) } };
   try { await api('/settings', { method: 'PUT', body: JSON.stringify(body) }); $id('st-msg').textContent = 'Settings saved.'; }
   catch (e) { $id('st-msg').textContent = e.message; }
   setTimeout(() => { $id('st-msg').textContent = ''; }, 5000);
